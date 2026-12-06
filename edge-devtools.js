@@ -1,9 +1,15 @@
 (() => {
+  const __main = () => {
   // ============================================================
   //  EDGE DEVTOOLS v4
   //  Menu utama terkategori, tema gelap, tampilan besar dan jelas.
   //  Semua teks berbahasa Indonesia, tanpa emoji.
   // ============================================================
+
+  // Timer asli milik DevTools (tidak ikut berubah saat fitur Kecepatan Waktu dipakai)
+  const setTimeout = window.setTimeout.bind(window), clearTimeout = window.clearTimeout.bind(window);
+  const setInterval = window.setInterval.bind(window), clearInterval = window.clearInterval.bind(window);
+  const requestAnimationFrame = window.requestAnimationFrame.bind(window), cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
 
   // --- Bersihkan instance lama (semua hook dikembalikan) ---
   try { window.__edgeDT_cleanup && window.__edgeDT_cleanup(); } catch (e) {}
@@ -57,7 +63,8 @@
     get(k, d) { try { const v = localStorage.getItem(OWN_PREFIX + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(OWN_PREFIX + k, JSON.stringify(v)); } catch (e) {} }
   };
-  const cfg = Object.assign({ scale: 100, accent: '#5eead4', anim: true, opacity: 97, lx: 0.94, ly: 0.5 }, LS.get('cfg', {}));
+  const cfgDefault = { scale: 100, accent: '#5eead4', anim: true, opacity: 97, lx: 0.94, ly: 0.5, cols: 3, tapLevel: 1, autoPriv: false, autoOn: [], fakeLoc: null, proxy: '' };
+  const cfg = Object.assign({}, cfgDefault, LS.get('cfg', {}));
   const saveCfg = () => LS.set('cfg', cfg);
 
 
@@ -72,6 +79,11 @@
       else if (k === 'value') e.value = v;
       else e.setAttribute(k, v === true ? '' : v);
     }
+    // append dan replaceChildren milik elemen buatan sendiri mengabaikan null, undefined, dan false
+    const safeKids = (a) => a.flat(Infinity).filter((k) => k != null && k !== false);
+    const nAppend = Element.prototype.append, nReplace = Element.prototype.replaceChildren;
+    e.append = (...k) => nAppend.apply(e, safeKids(k));
+    e.replaceChildren = (...k) => nReplace.apply(e, safeKids(k));
     kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c))); });
     return e;
   };
@@ -292,6 +304,7 @@ svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.9;st
 .view.page.enter,.view.page.leave{transform:translateX(7%);opacity:0}
 .view.page.leave{pointer-events:none}
 .view.fit{overflow:hidden}
+.view.page>*:not(.scroll):not(.logbox):not(.wv){flex-shrink:0}
 .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 
 /* beranda */
@@ -361,7 +374,7 @@ button.item:active{background:var(--bg3)}
 .item .main{flex:1;min-width:0}
 .item .t1{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .t2{font-size:.84em;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item.wrap .t1,.item.wrap .t2{white-space:normal;word-break:break-all}
+.item.wrap .t1,.item.wrap .t2{white-space:normal;overflow-wrap:anywhere}
 .item.col{flex-direction:column;align-items:stretch;gap:.5em}
 .pill{display:inline-block;padding:.12em .6em;border-radius:99em;font-size:.76em;font-weight:700;background:var(--bg4);color:var(--mu);border:1px solid var(--line);white-space:nowrap}
 .pill.ok{color:var(--ok);border-color:rgba(74,222,128,.45)}.pill.warn{color:var(--warn);border-color:rgba(251,191,36,.45)}
@@ -394,6 +407,29 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
 .swatch{width:2.2em;height:2.2em;border-radius:.5em;border:1px solid var(--line);flex:none}
 .drop{border:2px dashed var(--line);border-radius:1em;padding:1.4em 1em;text-align:center;display:flex;flex-direction:column;gap:.4em;align-items:center;background:var(--bg2)}
 .drop.over{border-color:var(--ac);background:var(--acs)}
+
+/* menu grid */
+.ggrid{display:grid;gap:.6em;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr))}
+@media(min-width:900px){.ggrid{grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr))}}
+.gt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.45em;padding:.85em .35em .75em;min-height:6.9em;background:var(--bg2);border:1px solid var(--line);border-radius:1em;text-align:center;transition:border-color .2s,background .2s}
+.gt:active{background:var(--bg3)}
+.gt.on{border-color:var(--ac);background:linear-gradient(var(--acs),var(--acs)),var(--bg2)}
+.gi{width:2.7em;height:2.7em;border-radius:.8em;background:var(--bg3);display:flex;align-items:center;justify-content:center;color:var(--ac);flex:none}
+.gi svg{width:1.35em;height:1.35em}
+.gt.on .gi{background:var(--acs)}
+.gn{font-size:.8em;font-weight:650;line-height:1.25;padding:0 .2em;word-break:break-word}
+.gd{display:none;font-size:.7em;color:var(--mu);line-height:1.3;padding:0 .3em}
+.ggrid.c2 .gd{display:block}
+.gt .sw{font-size:.7em;margin-top:auto}
+.gt .badge{position:absolute;top:.35em;right:.35em}
+.gt.wide{grid-column:span 2;flex-direction:row;justify-content:flex-start;gap:.8em;padding:.8em;text-align:left;min-height:4.4em}
+.gt.wide .gn{font-size:.95em}
+.gt.wide .gd{display:block;font-size:.78em}
+.gt.wide .tx{display:flex;flex-direction:column;flex:1;min-width:0}
+.hint{margin:.9em .1em 0;font-size:.82em;color:var(--mu)}
+#shield{position:fixed;inset:0;display:none;pointer-events:none;background:rgba(0,0,0,.3);backdrop-filter:blur(18px) brightness(.55);-webkit-backdrop-filter:blur(18px) brightness(.55);
+  -webkit-mask-image:radial-gradient(circle 9em at var(--x,-999px) var(--y,-999px),transparent 0,transparent 58%,#000 100%);mask-image:radial-gradient(circle 9em at var(--x,-999px) var(--y,-999px),transparent 0,transparent 58%,#000 100%)}
+.swrow{display:flex;align-items:center;gap:.7em}
 
 /* lembar detail dari bawah */
 .dim{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:3}
@@ -482,11 +518,25 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     wifioff: '<line x1="1" y1="1" x2="23" y2="23"/><path d="M16.7 11.1A11 11 0 0 1 19 12.5M5 12.5a11 11 0 0 1 5.2-2.8M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>',
     mouse: '<path d="M5 3l14 7-6 2-2 6z"/>',
     ban: '<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+    pin: '<path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    fingerprint: '<path d="M12 11v4a6 6 0 0 1-6 6"/><path d="M8 11a4 4 0 0 1 8 0v3"/><path d="M5 12a7 7 0 0 1 14 0v2a9 9 0 0 1-3 7"/><path d="M12 3a9 9 0 0 0-9 9v3"/>',
+    clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><line x1="12" y1="12" x2="19" y2="7"/>',
+    touch: '<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 10a2 2 0 0 1 4 0v3a6 6 0 0 1-6 6H9a5 5 0 0 1-4-2l-2-3a2 2 0 0 1 3-2l2 2"/>',
+    speed: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    zoom: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>',
+    dropper: '<path d="M2 22l1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4z"/>',
+    screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+    watch: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="4"/>',
     anchor: '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/>'
   };
   const ic = (name) => { const s = h('span', { class: 'i' }); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[name] || ICON.info) + '</svg>'; return s; };
 
   root.innerHTML = `
+    <div id="shield"></div>
     <button class="launcher hide" id="launcher" aria-label="Buka Edge DevTools" type="button"></button>
     <div id="hl"></div><div id="fps">FPS</div>
     <div class="panel" id="panel" role="dialog" aria-label="Edge DevTools">
@@ -524,6 +574,9 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   let isOpen = false, curView = 'home', selectedEl = null;
   let toastTimer = null;
 
+  ['click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'mousedown', 'mouseup', 'mousemove', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'keydown', 'keyup', 'keypress', 'input', 'beforeinput', 'change', 'wheel', 'focusin', 'focusout', 'select', 'paste', 'copy', 'cut'].forEach((ev) => root.addEventListener(ev, (e) => e.stopPropagation()));
+
   // --- KOMPONEN UI ---
   const btn = (label, fn, cls) => h('button', { type: 'button', class: 'btn ' + (cls || ''), onclick: fn }, label);
   const btnI = (name, label, fn, cls) => h('button', { type: 'button', class: 'btn ' + (cls || ''), onclick: fn }, ic(name), label ? h('span', { text: label }) : null);
@@ -556,12 +609,12 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   const countLabel = (n, total, what) => h('div', { class: 'muted', text: n === total ? `${total} ${what}` : `${n} dari ${total} ${what}` });
   function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
-  function showToast(msg) {
+  function showToast(msg, ms) {
     const t = $('#toast');
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2300);
+    toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2300);
   }
 
   function releaseMedia(rootEl) {
@@ -702,8 +755,10 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     root.style.setProperty('--ac', cfg.accent);
     root.style.setProperty('--acs', accentSoft(cfg.accent));
     root.style.setProperty('--op', (cfg.opacity / 100).toFixed(2));
+    root.style.setProperty('--cols', cfg.cols);
     root.classList.toggle('noanim', !cfg.anim);
     placeLauncher();
+    if (typeof renderHomeList === 'function' && hList) renderHomeList();
   }
   function placeLauncher() {
     const sz = launcher.offsetWidth || 54;
@@ -743,6 +798,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   // --- DAFTAR ALAT (registry) ---
   const CATS = [
     { id: 'inspeksi', name: 'Inspeksi Halaman', short: 'Inspeksi', desc: 'Periksa dan ubah isi halaman', icon: 'target' },
+    { id: 'privasi', name: 'Privasi dan Anti Pengintai', short: 'Privasi', desc: 'Lindungi diri dari pelacakan, penyadapan, dan sidik jari browser', icon: 'shield' },
     { id: 'kode', name: 'Konsol dan Kode', short: 'Konsol', desc: 'Jalankan kode, lihat variabel, impor skrip', icon: 'terminal' },
     { id: 'jaringan', name: 'Jaringan dan Web', short: 'Jaringan', desc: 'Pantau request, kirim request, jelajahi web', icon: 'globe' },
     { id: 'sumber', name: 'Media dan Sumber', short: 'Media', desc: 'Gambar, video, audio, skrip, dan tautan halaman', icon: 'image' },
@@ -758,43 +814,66 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   const tog = {};
   const badges = {};
   const tileEls = new Map();
-
+  const toggleSubs = new Set();
+  const addTile = (id, el) => { let st = tileEls.get(id); if (!st) tileEls.set(id, (st = new Set())); st.add(el); };
   function paintBadge(id) {
-    const el = tileEls.get(id);
-    if (!el) return;
-    const b = badges[id], be = el.querySelector('.badge');
-    be.textContent = b ? b.text : '';
-    be.classList.toggle('show', !!b);
-    be.classList.toggle('err', !!(b && b.err));
+    const st = tileEls.get(id);
+    if (!st) return;
+    const b = badges[id];
+    st.forEach((el) => {
+      const be = el.querySelector('.badge');
+      if (!be) return;
+      be.textContent = b ? b.text : '';
+      be.classList.toggle('show', !!b);
+      be.classList.toggle('err', !!(b && b.err));
+    });
   }
   function setBadge(id, text, err) {
     badges[id] = text === '' || text == null || text === 0 ? null : { text: String(text), err: !!err };
     paintBadge(id);
   }
-  function setToggle(id, on) {
+  function setToggle(id, on, quiet) {
     const t = toolById(id);
     if (!t || t.type !== 'toggle' || !!tog[id] === on) return;
     try { t.apply(on); } catch (e) { showToast('Gagal: ' + ((e && e.message) || e)); return; }
     tog[id] = on;
     refreshHome();
-    showToast(t.name + (on ? ': aktif' : ': mati'));
-    if (cur && cur.t.id === id && cur.sync) cur.sync();
+    if (!quiet) showToast(t.name + (on ? ': aktif' : ': mati'));
+    toggleSubs.forEach((f) => { try { f(id, on); } catch (e) {} });
   }
   onCleanup(() => Object.keys(tog).forEach((id) => { if (tog[id]) { try { toolById(id).apply(false); } catch (e) {} tog[id] = false; } }));
 
   // --- BERANDA ---
-  let homeCat = 'all';
-  const homeEl = h('div', { class: 'view home' });
+  const HOME = [
+    { title: 'Alat Utama', icon: 'tool', ids: ['elemen', 'listener', 'konsol', 'vars', 'net', 'web', 'media', 'storage'] },
+    { title: 'Saklar Cepat', icon: 'layout', ids: ['edit-teks', 'unlock', 'hide-fixed'] },
+    { title: 'Privasi dan Anti Pengintai', icon: 'shield', ids: ['privasi', 'anti-ketuk', 'anti-kamera', 'anti-lokasi', 'anti-fp', 'blok-pelacak', 'layar-privasi'] },
+    { title: 'Lainnya', icon: 'grid', ids: ['lainnya', 'pengaturan'] }
+  ];
+  const MAIN_IDS = new Set(HOME.flatMap((x) => x.ids));
   const hSearch = input({ type: 'search', placeholder: 'Cari alat, misalnya: storage, request, warna', enterkeyhint: 'search' });
-  const hCats = chipRow([['all', 'Semua'], ...CATS.map((c) => [c.id, c.short])], 'all', (v) => { homeCat = v; renderHomeList(); }, 'chips');
   const hStripText = h('span', {});
-  const hStrip = h('div', { class: 'strip', hidden: true }, hStripText, btn('Matikan semua', () => Object.keys(tog).forEach((id) => tog[id] && setToggle(id, false)), 'sm'));
+  const hStrip = h('div', { class: 'strip', hidden: true }, hStripText, btn('Matikan semua', () => Object.keys(tog).forEach((id) => tog[id] && setToggle(id, false, true)), 'sm'));
   const hList = h('div', {});
-  homeEl.append(h('div', { class: 'search' }, ic('search'), hSearch), hCats, hStrip, hList);
+  const homeEl = h('div', { class: 'view home' });
+  homeEl.append(h('div', { class: 'search' }, ic('search'), hSearch), hStrip, hList);
   stage.append(homeEl);
   hSearch.oninput = debounce(() => renderHomeList(), 120);
 
-  function tile(t) {
+  const dropTiles = (container) => tileEls.forEach((st) => st.forEach((el) => { if (container.contains(el)) st.delete(el); }));
+  function gridTile(t) {
+    const isT = t.type === 'toggle';
+    const label = t.short || t.name;
+    const el = h('button', { type: 'button', class: 'gt' + (t.wide ? ' wide' : ''), 'data-id': t.id, onclick: () => openTool(t.id) });
+    if (t.wide) el.append(h('span', { class: 'gi' }, ic(t.icon)), h('span', { class: 'tx' }, h('span', { class: 'gn', text: label }), h('span', { class: 'gd', text: t.desc })), h('span', { class: 'chev' }, ic('chev')));
+    else el.append(h('span', { class: 'gi' }, ic(t.icon)), h('span', { class: 'gn', text: label }), h('span', { class: 'gd', text: t.desc }), isT ? h('span', { class: 'sw' }) : null);
+    el.append(h('span', { class: 'badge' }));
+    if (isT) el.setAttribute('role', 'switch');
+    el.oncontextmenu = (e) => { e.preventDefault(); showToast(t.name + ': ' + t.desc, 5200); };
+    addTile(t.id, el);
+    return el;
+  }
+  function rowTile(t) {
     const isT = t.type === 'toggle';
     const el = h('button', { type: 'button', class: 'tile', 'data-id': t.id, onclick: () => openTool(t.id) },
       h('span', { class: 'ibox' }, ic(t.icon)),
@@ -802,18 +881,27 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
       h('span', { class: 'badge' }),
       isT ? h('span', { class: 'sw' }) : h('span', { class: 'chev' }, ic('chev')));
     if (isT) el.setAttribute('role', 'switch');
-    tileEls.set(t.id, el);
+    addTile(t.id, el);
     return el;
   }
+  function gridSection(title, icon, sub, tools) {
+    return h('section', { class: 'sec' },
+      h('div', { class: 'sec-h' }, ic(icon), h('div', {}, h('h2', { text: title }), sub ? h('p', { text: sub }) : null)),
+      h('div', { class: 'ggrid' + (cfg.cols === 2 ? ' c2' : '') }, tools.map((t) => gridTile(t))));
+  }
   function refreshHome() {
-    tileEls.forEach((el, id) => {
+    tileEls.forEach((st, id) => {
       const t = toolById(id);
-      if (t && t.type === 'toggle') {
-        const on = !!tog[id];
-        el.classList.toggle('on', on);
-        el.querySelector('.sw').classList.toggle('on', on);
-        el.setAttribute('aria-checked', String(on));
-      }
+      st.forEach((el) => {
+        if (!el.isConnected) { st.delete(el); return; }
+        if (t && t.type === 'toggle') {
+          const on = !!tog[id];
+          el.classList.toggle('on', on);
+          const sw = el.querySelector('.sw');
+          if (sw) sw.classList.toggle('on', on);
+          el.setAttribute('aria-checked', String(on));
+        }
+      });
       paintBadge(id);
     });
     const n = Object.values(tog).filter(Boolean).length;
@@ -821,20 +909,20 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     hStripText.textContent = `${n} saklar sedang aktif`;
   }
   function renderHomeList() {
+    dropTiles(hList);
     hList.replaceChildren();
-    tileEls.clear();
     const q = hSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    let any = false;
-    CATS.forEach((c) => {
-      if (homeCat !== 'all' && homeCat !== c.id) return;
-      const ts = TOOLS.filter((t) => t.cat === c.id && (!q.length || q.every((w) => (t.name + ' ' + t.desc + ' ' + (t.kw || '')).toLowerCase().includes(w))));
-      if (!ts.length) return;
-      any = true;
-      hList.append(h('section', { class: 'sec' },
-        h('div', { class: 'sec-h' }, ic(c.icon), h('div', {}, h('h2', { text: c.name }), h('p', { text: c.desc }))),
-        h('div', { class: 'grid' }, ts.map((t) => tile(t)))));
-    });
-    if (!any) hList.append(empty('Tidak ada alat yang cocok dengan pencarian.'));
+    if (q.length) {
+      const ts = TOOLS.filter((t) => q.every((w) => (t.name + ' ' + t.desc + ' ' + (t.kw || '')).toLowerCase().includes(w)));
+      hList.append(h('div', { class: 'hint', text: ts.length + ' alat ditemukan' }), h('div', { class: 'list', style: { marginTop: '.6em' } }, ts.map((t) => rowTile(t))));
+      if (!ts.length) hList.append(empty('Tidak ada alat yang cocok dengan pencarian.'));
+    } else {
+      HOME.forEach((sec) => {
+        const ts = sec.ids.map(toolById).filter(Boolean);
+        if (ts.length) hList.append(gridSection(sec.title, sec.icon, '', ts));
+      });
+      hList.append(h('div', { class: 'hint', text: 'Ketuk ikon untuk membuka. Tahan lama sebuah ikon untuk membaca penjelasannya. Fitur lain ada di menu Fitur Lainnya.' }));
+    }
     refreshHome();
   }
 
@@ -856,15 +944,16 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
       if (t.confirm) confirmBox({ title: t.name, text: t.confirm, yes: 'Lanjutkan', danger: !!t.danger, onYes: go }); else go();
       return;
     }
+    const from = cur && cur.t.id === 'lainnya' && id !== 'lainnya' ? 'lainnya' : cur && cur.t.id === id ? cur.from : null;
     closePage(true);
     const page = h('div', { class: 'view page' + (t.fit ? ' fit' : '') });
     stage.append(page);
-    const c = { t, el: page, clean: null, sync: null };
+    const c = { t, el: page, clean: null, sync: null, from };
     cur = c;
     const ctx = { page, tool: t, onSync: (fn) => { c.sync = fn; } };
     try { c.clean = t.render(page, ctx); } catch (e) { page.append(note('Alat ini gagal dibuka: ' + e.message, true)); console.error(e); }
     const cat = CATS.find((x) => x.id === t.cat);
-    setTitle(t.name, cat ? cat.name : '');
+    setTitle(t.name, t.sub || (cat ? cat.name : ''));
     $('#btn-back').hidden = false;
     homeEl.classList.add('away');
     curView = t.id;
@@ -890,7 +979,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     refreshHome();
     updateHl();
   }
-  $('#btn-back').onclick = goHome;
+  $('#btn-back').onclick = () => { const f = cur && cur.from; if (f) { closeSheet(); openTool(f); } else goHome(); };
 
   function setOpen(open) {
     isOpen = open;
@@ -937,6 +1026,16 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   const netSubs = new Set();
   let netSeq = 0, netRec = true, netTimer = null, netOffline = false;
   const NET_MAX = 500, BODY_MAX = 1024 * 1024;
+  // Alasan sebuah request harus diblokir (mode offline atau pelacak). Kosong berarti lolos.
+  function netBlock(url) {
+    if (netOffline) return 'Mode offline simulasi aktif (Edge DevTools)';
+    const trk = typeof GUARDS !== 'undefined' && GUARDS.trk;
+    if (trk && (trk.on || monitorOn)) {
+      const m = matchTracker(url);
+      if (m) { privNote('Pelacak', `${m.domain} (${m.cat})`, trk.on); if (trk.on) return 'Pelacak diblokir: ' + m.domain; }
+    }
+    return '';
+  }
   const netIsErr = (e) => !!e.error || (e.kind !== 'res' && !e.pending && e.kind !== 'beacon' && e.kind !== 'ws' && !e.status) || e.status >= 400;
 
   function netAdd(e) {
@@ -966,7 +1065,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     window.fetch = function (input, init) {
       const t0 = performance.now();
       let e = {};
-      if (netOffline) { const r0 = netAdd({ kind: 'fetch', method: String((init && init.method) || 'GET').toUpperCase(), url: abs(String(input && input.url || input)), pending: false, error: 'Mode offline simulasi aktif' }); netChanged(); return Promise.reject(new TypeError('Mode offline simulasi aktif (Edge DevTools)')); }
+      { const bu = abs(String(input && input.url || input)); const blk = netBlock(bu); if (blk) { netAdd({ kind: 'fetch', method: String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), url: bu, pending: false, error: blk }); netChanged(); return Promise.reject(new TypeError(blk)); } }
       try {
         const isReq = typeof Request !== 'undefined' && input instanceof Request;
         e = netAdd({
@@ -1017,7 +1116,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     };
     xp.send = function (body) {
       const m = this.__edge;
-      if (netOffline && m) { netAdd({ kind: 'xhr', method: m.method, url: m.url, pending: false, error: 'Mode offline simulasi aktif' }); netChanged(); const xo = this; setTimeout(() => { try { xo.dispatchEvent(new Event('error')); xo.dispatchEvent(new Event('loadend')); } catch (er) {} }, 0); return; }
+      const blkX = m ? netBlock(m.url) : ''; if (blkX) { netAdd({ kind: 'xhr', method: m.method, url: m.url, pending: false, error: blkX }); netChanged(); const xo = this; setTimeout(() => { try { xo.dispatchEvent(new Event('error')); xo.dispatchEvent(new Event('loadend')); } catch (er) {} }, 0); return; }
       if (m) {
         const t0 = performance.now();
         const e = netAdd({ kind: 'xhr', method: m.method, url: m.url, reqHeaders: m.reqHeaders, reqBody: describeBody(body), pending: true });
@@ -1047,7 +1146,10 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   if (navigator.sendBeacon) {
     const oBeacon = navigator.sendBeacon;
     navigator.sendBeacon = function (url, data) {
-      const e = netAdd({ kind: 'beacon', method: 'POST', url: abs(String(url)), reqBody: describeBody(data), pending: false, note: 'sendBeacon' });
+      const burl = abs(String(url));
+      const blkB = netBlock(burl) || (typeof GUARDS !== 'undefined' && GUARDS.trk && GUARDS.trk.on ? 'Beacon diblokir (anti pelacak)' : '');
+      const e = netAdd({ kind: 'beacon', method: 'POST', url: burl, reqBody: describeBody(data), pending: false, note: 'sendBeacon', error: blkB || undefined });
+      if (blkB) { if (typeof privNote === 'function') privNote('Beacon', burl, true); netChanged(); return false; }
       const r = oBeacon.apply(navigator, arguments);
       e.status = r ? 202 : 0;
       netChanged();
@@ -1171,6 +1273,57 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     }
   }
 
+
+  // ============================================================
+  //  MESIN: SAMARAN FUNGSI ASLI DAN HUB EVENT (dipakai fitur privasi)
+  // ============================================================
+  // Fungsi bawaan browser yang kita bungkus tetap terlihat "native code" bila halaman memeriksanya.
+  const nativeMap = new WeakMap();
+  const origFnToString = Function.prototype.toString;
+  const patchedToString = function toString() { const o = nativeMap.get(this); return origFnToString.call(o || this); };
+  nativeMap.set(patchedToString, origFnToString);
+  Function.prototype.toString = patchedToString;
+  onCleanup(() => { if (Function.prototype.toString === patchedToString) Function.prototype.toString = origFnToString; });
+  const markNative = (wrapper, orig) => { try { nativeMap.set(wrapper, orig); } catch (e) {} return wrapper; };
+
+  // Satu pintu event tingkat window. Fitur lain berlangganan (hubOn) atau memblokir (hubBlock) lewat sini.
+  const hub = { subs: new Map(), block: new Map(), on: new Set() };
+  const hubH = (e) => {
+    const fns = hub.subs.get(e.type);
+    if (fns) fns.forEach((f) => { try { f(e); } catch (er) {} });
+    if (e.target === host) return;
+    const bm = hub.block.get(e.type);
+    if (!bm || !bm.size || picking) return;
+    for (const [tag, pred] of bm) {
+      if (pred && !pred(e)) continue;
+      privNote(HUB_LABEL[tag] || tag, e.type, true);
+      e.stopImmediatePropagation();
+      return;
+    }
+  };
+  ownFns.add(hubH);
+  const HUB_LABEL = { tap: 'Pelacak ketukan dan gerakan', sensor: 'Sensor gerak', tab: 'Status tab' };
+  function hubSync(type) {
+    const want = (hub.subs.get(type) && hub.subs.get(type).size) || (hub.block.get(type) && hub.block.get(type).size);
+    if (want && !hub.on.has(type)) { window.addEventListener(type, hubH, { capture: true, passive: true }); hub.on.add(type); }
+    else if (!want && hub.on.has(type)) { window.removeEventListener(type, hubH, { capture: true }); hub.on.delete(type); }
+  }
+  function hubOn(type, fn) {
+    let st = hub.subs.get(type);
+    if (!st) hub.subs.set(type, (st = new Set()));
+    st.add(fn);
+    hubSync(type);
+    return () => { st.delete(fn); hubSync(type); };
+  }
+  function hubBlock(type, tag, pred) {
+    let m = hub.block.get(type);
+    if (!m) hub.block.set(type, (m = new Map()));
+    m.set(tag, pred || null);
+    hubSync(type);
+    return () => { m.delete(tag); hubSync(type); };
+  }
+  onCleanup(() => { [...hub.on].forEach((ty) => window.removeEventListener(ty, hubH, { capture: true })); hub.on.clear(); });
+
   // ============================================================
   //  MESIN: PELACAK EVENT LISTENER
   //  Listener yang dipasang lewat addEventListener hanya bisa dilacak
@@ -1185,6 +1338,9 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   const oAdd = EventTarget.prototype.addEventListener, oRem = EventTarget.prototype.removeEventListener;
   const isOurs = (t) => { try { return t === shadow || t === host || (t instanceof Node && t.getRootNode && t.getRootNode() === shadow); } catch (e) { return false; } };
   const capOf = (opt) => (typeof opt === 'boolean' ? opt : !!(opt && opt.capture));
+  const MON_TYPES = { pointermove: 'Pelacak ketukan dan gerakan', mousemove: 'Pelacak ketukan dan gerakan', touchmove: 'Pelacak ketukan dan gerakan', touchstart: 'Pelacak ketukan dan gerakan', pointerdown: 'Pelacak ketukan dan gerakan',
+    keydown: 'Pelacak papan ketik', keyup: 'Pelacak papan ketik', keypress: 'Pelacak papan ketik', devicemotion: 'Sensor gerak', deviceorientation: 'Sensor gerak',
+    visibilitychange: 'Status tab', blur: 'Status tab', copy: 'Clipboard', paste: 'Clipboard', cut: 'Clipboard' };
   const patchedAdd = function (type, fn, opt) {
     try {
       if (fn && !ownFns.has(fn) && !isOurs(this)) {
@@ -1195,6 +1351,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
           const o = opt && typeof opt === 'object' ? opt : {};
           list.push({ type: String(type), fn, capture, once: !!o.once, passive: !!o.passive });
         }
+        if (monitorOn && MON_TYPES[type] && (this === window || this === document || this === document.documentElement)) privNote(MON_TYPES[type], `${type} dipasang di ${elLabel(this)}`, false);
       }
     } catch (e) {}
     return oAdd.apply(this, arguments);
@@ -1206,6 +1363,8 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     } catch (e) {}
     return oRem.apply(this, arguments);
   };
+  markNative(patchedAdd, oAdd);
+  markNative(patchedRem, oRem);
   EventTarget.prototype.addEventListener = patchedAdd;
   EventTarget.prototype.removeEventListener = patchedRem;
   onCleanup(() => {
@@ -1565,20 +1724,24 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   // ============================================================
   //  ALAT: INSPEKSI HALAMAN
   // ============================================================
-  let picking = false;
+  let picking = false, pickReturn = null;
   const pickHandler = (e) => {
     if (inHost(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     cancelPick();
     selectElement(e.target);
+    const back = pickReturn || 'elemen';
+    if (back === 'autoklik') ac.el = e.target;
+    pickReturn = null;
     setOpen(true);
-    openTool('elemen');
+    openTool(back);
   };
   ownFns.add(pickHandler);
   function cancelPick() { if (picking) { document.removeEventListener('click', pickHandler, true); picking = false; } }
   onCleanup(cancelPick);
-  function startPick() {
+  function startPick(returnTo) {
+    pickReturn = typeof returnTo === 'string' ? returnTo : null;
     setOpen(false);
     showToast('Ketuk elemen apa saja di halaman');
     setTimeout(() => { picking = true; document.addEventListener('click', pickHandler, true); }, 100);
@@ -2946,14 +3109,14 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     root.append(d);
     setTimeout(() => d.remove(), 650);
   };
-  ownFns.add(tapHandler);
+  let tapOff = null;
   reg({
     id: 'taps', cat: 'tampilan', name: 'Tampilkan Titik Sentuhan', icon: 'mouse', type: 'toggle',
     desc: 'Tampilkan lingkaran di setiap titik layar yang disentuh, berguna untuk rekaman layar',
     kw: 'tap sentuh touch titik rekam layar',
-    apply(on) { if (on) window.addEventListener('pointerdown', tapHandler, true); else window.removeEventListener('pointerdown', tapHandler, true); }
+    apply(on) { if (tapOff) { tapOff(); tapOff = null; } if (on) tapOff = hubOn('pointerdown', tapHandler); }
   });
-  onCleanup(() => window.removeEventListener('pointerdown', tapHandler, true));
+  onCleanup(() => { if (tapOff) tapOff(); });
   let realOpen = null;
   reg({
     id: 'no-popup', cat: 'tampilan', name: 'Blokir Popup (window.open)', icon: 'shield', type: 'toggle',
@@ -3002,6 +3165,358 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
         h('div', { class: 'row' }, btnI('copy', 'Salin hasil', () => outp.value && copyText(outp.value), 'sm pri'), btn('Jadikan masukan', () => { inp.value = outp.value; outp.value = ''; }, 'sm'), btn('Kosongkan', () => { inp.value = ''; outp.value = ''; }, 'sm')));
     }
   });
+
+
+  // ============================================================
+  //  PRIVASI: pencatat, penambal, penjaga
+  // ============================================================
+  const priv = { log: [], counts: {}, last: {}, subs: new Set() };
+  let monitorOn = false;
+  const privBadge = debounce(() => setBadge('privasi', Object.values(priv.counts).reduce((a, b) => a + b, 0)), 400);
+  function privNote(cat, detail, blocked) {
+    priv.counts[cat] = (priv.counts[cat] || 0) + 1;
+    privBadge();
+    const now = Date.now(), key = cat + '|' + detail;
+    if (priv.last[key] && now - priv.last[key] < 2500) return;
+    priv.last[key] = now;
+    priv.log.push({ t: now, cat, detail: String(detail || '').slice(0, 200), blocked: !!blocked });
+    if (priv.log.length > 300) priv.log.shift();
+    addLog(blocked ? 'warn' : 'info', [`[Privasi] ${blocked ? 'Diblokir' : 'Terdeteksi'}: ${cat}${detail ? ' (' + String(detail).slice(0, 100) + ')' : ''}`]);
+    priv.subs.forEach((f) => { try { f(); } catch (e) {} });
+  }
+
+  // Penambal: mengganti fungsi bawaan browser dan mengembalikannya lagi dengan rapi
+  function patcher() {
+    const undo = [];
+    return {
+      method(obj, name, make) {
+        const d = Object.getOwnPropertyDescriptor(obj, name);
+        if (!d || typeof d.value !== 'function') return false;
+        const w = markNative(make(d.value), d.value);
+        Object.defineProperty(obj, name, Object.assign({}, d, { value: w }));
+        undo.push(() => { const c = Object.getOwnPropertyDescriptor(obj, name); if (c && c.value === w) Object.defineProperty(obj, name, d); });
+        return true;
+      },
+      value(obj, name, nv) {
+        const d = Object.getOwnPropertyDescriptor(obj, name);
+        if (!d || !('value' in d)) return false;
+        Object.defineProperty(obj, name, Object.assign({}, d, { value: nv }));
+        undo.push(() => { const c = Object.getOwnPropertyDescriptor(obj, name); if (c && c.value === nv) Object.defineProperty(obj, name, d); });
+        return true;
+      },
+      accessor(obj, name, makeGet, makeSet) {
+        const d = Object.getOwnPropertyDescriptor(obj, name);
+        if (!d || !(d.get || d.set)) return false;
+        const g = makeGet && d.get ? markNative(makeGet(d.get), d.get) : d.get;
+        const s = makeSet && d.set ? markNative(makeSet(d.set), d.set) : d.set;
+        Object.defineProperty(obj, name, { configurable: true, enumerable: d.enumerable, get: g, set: s });
+        undo.push(() => { try { const c = Object.getOwnPropertyDescriptor(obj, name); if (c && c.get === g && c.set === s) Object.defineProperty(obj, name, d); } catch (e) {} });
+        return true;
+      },
+      undo(fn) { undo.push(fn); },
+      restore() { undo.splice(0).reverse().forEach((f) => { try { f(); } catch (e) {} }); }
+    };
+  }
+
+  const GUARDS = {};
+  const guard = (cat, o) => { GUARDS[cat] = Object.assign({ on: false, monitor: true, p: null }, o); };
+  const gstate = (cat) => { const g = GUARDS[cat]; return g.on ? 'block' : monitorOn && g.monitor ? 'log' : 'off'; };
+  function guardSync(cat) {
+    const g = GUARDS[cat];
+    const need = g.on || (monitorOn && g.monitor);
+    if (need && !g.p) { g.p = patcher(); try { g.install(g.p); } catch (e) { addLog('error', ['[Privasi] gagal memasang perlindungan ' + cat + ': ' + e.message]); } }
+    else if (!need && g.p) { g.p.restore(); g.p = null; }
+  }
+  const guardReinstall = (cat) => { const g = GUARDS[cat]; if (g.p) { g.p.restore(); g.p = null; } guardSync(cat); };
+  onCleanup(() => Object.keys(GUARDS).forEach((k) => { GUARDS[k].on = false; if (GUARDS[k].p) { GUARDS[k].p.restore(); GUARDS[k].p = null; } }));
+  // Pembungkus standar: catat, lalu blokir (bila saklar aktif) atau teruskan
+  const gate = (cat, label, detail, blockFn) => (orig) => function () {
+    const st = gstate(cat);
+    if (st === 'off') return orig.apply(this, arguments);
+    const doBlock = st === 'block' && blockFn;
+    privNote(label, detail ? detail.apply(this, arguments) : '', !!doBlock);
+    return doBlock ? blockFn.apply(this, arguments) : orig.apply(this, arguments);
+  };
+  const denyP = (msg) => () => Promise.reject(new DOMException(msg || 'Permission denied', 'NotAllowedError'));
+
+  // --- Daftar pelacak ---
+  const TRACKERS = [
+    ['google-analytics.com', 'Analitik'], ['analytics.google.com', 'Analitik'], ['googletagmanager.com', 'Analitik'], ['googletagservices.com', 'Iklan'], ['doubleclick.net', 'Iklan'],
+    ['googlesyndication.com', 'Iklan'], ['googleadservices.com', 'Iklan'], ['adservice.google.com', 'Iklan'], ['connect.facebook.net', 'Media sosial'], ['facebook.com/tr', 'Media sosial'],
+    ['analytics.tiktok.com', 'Media sosial'], ['ads-twitter.com', 'Media sosial'], ['ads.linkedin.com', 'Media sosial'], ['snap.licdn.com', 'Media sosial'],
+    ['hotjar.com', 'Perekam layar'], ['hotjar.io', 'Perekam layar'], ['clarity.ms', 'Perekam layar'], ['fullstory.com', 'Perekam layar'], ['logrocket.com', 'Perekam layar'], ['logrocket.io', 'Perekam layar'],
+    ['mouseflow.com', 'Perekam layar'], ['smartlook.com', 'Perekam layar'], ['luckyorange.com', 'Perekam layar'], ['inspectlet.com', 'Perekam layar'], ['crazyegg.com', 'Perekam layar'],
+    ['heapanalytics.com', 'Analitik'], ['segment.io', 'Analitik'], ['segment.com', 'Analitik'], ['mixpanel.com', 'Analitik'], ['amplitude.com', 'Analitik'], ['newrelic.com', 'Analitik'], ['nr-data.net', 'Analitik'],
+    ['quantserve.com', 'Analitik'], ['scorecardresearch.com', 'Analitik'], ['bat.bing.com', 'Analitik'], ['mc.yandex.ru', 'Analitik'], ['cloudflareinsights.com', 'Analitik'],
+    ['adsrvr.org', 'Iklan'], ['criteo.com', 'Iklan'], ['criteo.net', 'Iklan'], ['taboola.com', 'Iklan'], ['outbrain.com', 'Iklan'], ['adnxs.com', 'Iklan'], ['pubmatic.com', 'Iklan'],
+    ['rubiconproject.com', 'Iklan'], ['openx.net', 'Iklan'], ['amazon-adsystem.com', 'Iklan'], ['moatads.com', 'Iklan'], ['adform.net', 'Iklan'], ['casalemedia.com', 'Iklan']
+  ];
+  let trkCustom = LS.get('trk_custom', []);
+  function matchTracker(url) {
+    let u;
+    try { u = new URL(url, location.href); } catch (e) { return null; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    const host = u.hostname.toLowerCase(), me = location.hostname.toLowerCase();
+    const list = TRACKERS.concat(trkCustom.map((d) => [d, 'Kustom']));
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i][0], slash = d.indexOf('/'), dom = slash < 0 ? d : d.slice(0, slash);
+      if (!(host === dom || host.endsWith('.' + dom))) continue;
+      if (me === dom || me.endsWith('.' + dom)) continue;
+      if (slash >= 0 && !u.pathname.startsWith(d.slice(slash))) continue;
+      return { domain: d, cat: list[i][1] };
+    }
+    return null;
+  }
+
+  // --- Penjaga ---
+  const TAP_EVENTS = [
+    ['mousemove', 'pointermove', 'pointerrawupdate', 'touchmove', 'mouseover', 'mouseout', 'pointerover', 'pointerout'],
+    ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'keydown', 'keyup', 'keypress', 'beforeinput'],
+    ['click', 'dblclick', 'auxclick', 'contextmenu', 'wheel']
+  ];
+  guard('tap', { monitor: false, install(p) { for (let i = 0; i < Math.min(3, cfg.tapLevel); i++) TAP_EVENTS[i].forEach((ev) => p.undo(hubBlock(ev, 'tap', null))); } });
+
+  guard('cam', { install(p) {
+    const lab = 'Kamera dan mikrofon';
+    if (window.MediaDevices) {
+      const D = MediaDevices.prototype;
+      p.method(D, 'getUserMedia', gate('cam', lab, (c) => 'getUserMedia ' + [c && c.video ? 'kamera' : '', c && c.audio ? 'mikrofon' : ''].filter(Boolean).join(' + '), denyP()));
+      p.method(D, 'getDisplayMedia', gate('cam', lab, () => 'getDisplayMedia (rekam layar)', denyP()));
+      p.method(D, 'enumerateDevices', gate('cam', lab, () => 'enumerateDevices', () => Promise.resolve([])));
+    }
+    ['getUserMedia', 'webkitGetUserMedia', 'mozGetUserMedia'].forEach((n) => p.method(Navigator.prototype, n, gate('cam', lab, () => n, function (c, ok, err) { if (typeof err === 'function') setTimeout(() => err(new DOMException('Permission denied', 'NotAllowedError')), 20); })));
+  } });
+
+  const fakeOn = () => cfg.fakeLoc && isFinite(cfg.fakeLoc.lat) && isFinite(cfg.fakeLoc.lng);
+  const fakePos = () => ({ coords: { latitude: cfg.fakeLoc.lat, longitude: cfg.fakeLoc.lng, accuracy: 25, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
+  guard('geo', { install(p) {
+    if (!window.Geolocation) return;
+    const G = Geolocation.prototype;
+    const handle = function (ok, err) {
+      if (fakeOn()) { if (typeof ok === 'function') setTimeout(() => ok(fakePos()), 60); }
+      else if (typeof err === 'function') setTimeout(() => err({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }), 60);
+    };
+    p.method(G, 'getCurrentPosition', gate('geo', 'Lokasi', () => 'getCurrentPosition' + (fakeOn() ? ' (dijawab lokasi palsu)' : ''), handle));
+    p.method(G, 'watchPosition', gate('geo', 'Lokasi', () => 'watchPosition', function (ok, err) { handle(ok, err); return 1; }));
+  } });
+
+  guard('clip', { install(p) {
+    if (!window.Clipboard) return;
+    const C = Clipboard.prototype;
+    ['readText', 'read'].forEach((n) => p.method(C, n, gate('clip', 'Baca clipboard', () => n, denyP('Read permission denied.'))));
+    ['writeText', 'write'].forEach((n) => p.method(C, n, gate('clip', 'Tulis clipboard', () => n, null)));
+  } });
+
+  guard('fp', { install(p) {
+    const origGID = CanvasRenderingContext2D.prototype.getImageData;
+    const jitter = (data) => { const n = Math.max(6, (data.length / 4 / 250) | 0); for (let i = 0; i < n; i++) { const k = ((Math.random() * data.length / 4) | 0) * 4; data[k] = (data[k] + 1) & 255; data[k + 2] ^= 1; } };
+    const noisy = (cv) => {
+      try {
+        const w = cv.width, hh = cv.height;
+        if (!w || !hh || w * hh > 160000) return null;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = hh;
+        const x = c.getContext('2d');
+        x.drawImage(cv, 0, 0);
+        const d = origGID.call(x, 0, 0, w, hh);
+        jitter(d.data);
+        x.putImageData(d, 0, 0);
+        return c;
+      } catch (e) { return null; }
+    };
+    ['toDataURL', 'toBlob'].forEach((n) => p.method(HTMLCanvasElement.prototype, n, (orig) => function () {
+      const st = gstate('fp');
+      if (st === 'off') return orig.apply(this, arguments);
+      privNote('Sidik jari kanvas', `${n} ${this.width}x${this.height}`, st === 'block');
+      const c = st === 'block' ? noisy(this) : null;
+      return orig.apply(c || this, arguments);
+    }));
+    p.method(CanvasRenderingContext2D.prototype, 'getImageData', (orig) => function () {
+      const st = gstate('fp');
+      const d = orig.apply(this, arguments);
+      if (st !== 'off') { privNote('Sidik jari kanvas', 'getImageData', st === 'block'); if (st === 'block' && d && d.data && d.data.length <= 640000) jitter(d.data); }
+      return d;
+    });
+    [window.WebGLRenderingContext, window.WebGL2RenderingContext].forEach((C) => {
+      if (!C) return;
+      p.method(C.prototype, 'getParameter', (orig) => function (pn) {
+        if (pn === 37445 || pn === 37446) {
+          const st = gstate('fp');
+          if (st !== 'off') { privNote('Sidik jari WebGL', pn === 37445 ? 'vendor GPU' : 'nama GPU', st === 'block'); if (st === 'block') return pn === 37445 ? 'Google Inc.' : 'ANGLE (Generic Renderer)'; }
+        }
+        return orig.apply(this, arguments);
+      });
+    });
+    if (window.AnalyserNode) ['getFloatFrequencyData', 'getFloatTimeDomainData'].forEach((n) => p.method(AnalyserNode.prototype, n, (orig) => function (arr) {
+      const r = orig.apply(this, arguments);
+      const st = gstate('fp');
+      if (st !== 'off') { privNote('Sidik jari audio', n, st === 'block'); if (st === 'block' && arr && arr.length) for (let i = 0; i < arr.length; i += 7) arr[i] += (Math.random() - 0.5) * 1e-4; }
+      return r;
+    }));
+    if (window.AudioBuffer) {
+      const seen = new WeakSet();
+      p.method(AudioBuffer.prototype, 'getChannelData', (orig) => function () {
+        const r = orig.apply(this, arguments);
+        const st = gstate('fp');
+        if (st !== 'off' && this.length > 20000) {
+          privNote('Sidik jari audio', 'getChannelData', st === 'block');
+          if (st === 'block' && !seen.has(r)) { seen.add(r); for (let i = 0; i < r.length; i += 97) r[i] += (Math.random() - 0.5) * 1e-7; }
+        }
+        return r;
+      });
+    }
+    const N = Navigator.prototype;
+    p.accessor(N, 'hardwareConcurrency', (og) => function () { return gstate('fp') === 'block' ? 4 : og.call(this); });
+    p.accessor(N, 'deviceMemory', (og) => function () { return gstate('fp') === 'block' ? 8 : og.call(this); });
+    p.accessor(N, 'connection', (og) => function () { return gstate('fp') === 'block' ? undefined : og.call(this); });
+    p.method(N, 'getBattery', gate('fp', 'Baterai', () => 'getBattery', denyP('Battery API dinonaktifkan')));
+  } });
+
+  guard('sensor', { install(p) {
+    ['devicemotion', 'deviceorientation', 'deviceorientationabsolute'].forEach((t) => p.undo(hubBlock(t, 'sensor', () => gstate('sensor') === 'block')));
+    ['Accelerometer', 'Gyroscope', 'Magnetometer', 'AmbientLightSensor', 'LinearAccelerationSensor', 'AbsoluteOrientationSensor', 'RelativeOrientationSensor', 'GravitySensor'].forEach((n) => {
+      const Orig = window[n];
+      if (!Orig) return;
+      const W = function () {
+        const st = gstate('sensor');
+        if (st !== 'off') privNote('Sensor gerak', n, st === 'block');
+        if (st === 'block') throw new DOMException('Akses sensor dinonaktifkan', 'SecurityError');
+        return Reflect.construct(Orig, arguments, new.target || W);
+      };
+      W.prototype = Orig.prototype;
+      p.value(window, n, markNative(W, Orig));
+    });
+  } });
+
+  guard('tab', { monitor: false, install(p) {
+    const D = Document.prototype;
+    ['hidden', 'webkitHidden'].forEach((n) => p.accessor(D, n, (og) => function () { return gstate('tab') === 'block' ? false : og.call(this); }));
+    ['visibilityState', 'webkitVisibilityState'].forEach((n) => p.accessor(D, n, (og) => function () { return gstate('tab') === 'block' ? 'visible' : og.call(this); }));
+    p.method(D, 'hasFocus', (orig) => function () { return gstate('tab') === 'block' ? true : orig.apply(this, arguments); });
+    const isWin = (e) => e.target === window || e.target === document;
+    p.undo(hubBlock('visibilitychange', 'tab', null));
+    ['blur', 'focus', 'pagehide', 'pageshow', 'freeze', 'resume'].forEach((t) => p.undo(hubBlock(t, 'tab', isWin)));
+  } });
+
+  guard('rtc', { install(p) {
+    ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach((n) => {
+      const Orig = window[n];
+      if (!Orig) return;
+      const W = function () {
+        const st = gstate('rtc');
+        if (st !== 'off') privNote('WebRTC (bocor IP)', n, st === 'block');
+        if (st === 'block') throw new DOMException('WebRTC dinonaktifkan oleh Edge DevTools', 'NotSupportedError');
+        return Reflect.construct(Orig, arguments, new.target || W);
+      };
+      W.prototype = Orig.prototype;
+      p.value(window, n, markNative(W, Orig));
+    });
+  } });
+
+  guard('perm', { install(p) {
+    if (window.Notification) {
+      p.method(Notification, 'requestPermission', gate('perm', 'Izin notifikasi', () => 'requestPermission', function (cb) { if (typeof cb === 'function') setTimeout(() => cb('denied'), 0); return Promise.resolve('denied'); }));
+      p.accessor(Notification, 'permission', (og) => function () { return gstate('perm') === 'block' ? 'denied' : og.call(this); });
+    }
+    if (window.PushManager) p.method(PushManager.prototype, 'subscribe', gate('perm', 'Izin push', () => 'subscribe', denyP()));
+    if (window.Permissions) p.method(Permissions.prototype, 'query', (orig) => function (d) {
+      const n = d && d.name;
+      if (gstate('perm') === 'block' && ['notifications', 'push', 'geolocation', 'camera', 'microphone', 'clipboard-read', 'midi', 'bluetooth'].includes(n)) {
+        privNote('Cek izin', n, true);
+        return Promise.resolve({ state: 'denied', name: n, onchange: null, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } });
+      }
+      return orig.apply(this, arguments);
+    });
+    p.method(Navigator.prototype, 'vibrate', gate('perm', 'Getar', () => 'vibrate', () => false));
+    [['Bluetooth', 'requestDevice'], ['USB', 'requestDevice'], ['Serial', 'requestPort'], ['HID', 'requestDevice']].forEach(([cn, m]) => {
+      const C = window[cn];
+      if (C && C.prototype) p.method(C.prototype, m, gate('perm', 'Perangkat ' + cn, () => m, denyP()));
+    });
+  } });
+
+  guard('trk', { install(p) {
+    const chk = (v) => {
+      const st = gstate('trk');
+      if (st === 'off') return false;
+      const m = matchTracker(String(v));
+      if (!m) return false;
+      privNote('Pelacak', `${m.domain} (${m.cat})`, st === 'block');
+      return st === 'block';
+    };
+    const fail = (el) => setTimeout(() => { try { el.dispatchEvent(new Event('error')); } catch (e) {} }, 0);
+    [HTMLScriptElement, HTMLImageElement, HTMLIFrameElement].forEach((C) => p.accessor(C.prototype, 'src', null, (os) => function (v) { if (chk(v)) { fail(this); return; } return os.call(this, v); }));
+    p.method(Element.prototype, 'setAttribute', (orig) => function (name, v) {
+      if (typeof name === 'string' && name.length === 3 && /^src$/i.test(name) && /^(SCRIPT|IMG|IFRAME)$/.test(this.tagName) && chk(v)) { fail(this); return; }
+      return orig.apply(this, arguments);
+    });
+  } });
+
+  // --- Saklar privasi ---
+  const privIds = () => TOOLS.filter((t) => t.priv).map((t) => t.id);
+  function privPersist() { if (!cfg.autoPriv) return; setTimeout(() => { cfg.autoOn = privIds().filter((id) => tog[id]); saveCfg(); }, 0); }
+  const privToggle = (o) => reg({ id: o.id, cat: 'privasi', name: o.name, short: o.short, desc: o.desc, icon: o.icon, kw: 'privasi anti spy intip ' + (o.kw || ''), type: 'toggle', priv: true,
+    apply(on) { GUARDS[o.cat].on = on; guardSync(o.cat); privPersist(); } });
+
+  privToggle({ id: 'anti-ketuk', cat: 'tap', name: 'Anti Pelacak Ketukan dan Gerakan', short: 'Anti Ketukan', icon: 'touch', kw: 'ketukan sentuh touch klik gerak mouse keylogger session replay rekam',
+    desc: 'Halaman dan skrip perekam tidak bisa melihat gerakan jari, sentuhan, atau ketikan Anda. Tingkatnya diatur di Pusat Privasi' });
+  privToggle({ id: 'anti-kamera', cat: 'cam', name: 'Anti Kamera, Mikrofon, dan Rekam Layar', short: 'Anti Kamera', icon: 'camera', kw: 'kamera mikrofon camera microphone rekam layar',
+    desc: 'Blokir akses kamera, mikrofon, dan perekaman layar oleh halaman' });
+  privToggle({ id: 'anti-lokasi', cat: 'geo', name: 'Anti Pelacak Lokasi', short: 'Anti Lokasi', icon: 'pin', kw: 'lokasi gps geolocation palsu',
+    desc: 'Tolak permintaan lokasi GPS, atau jawab dengan lokasi palsu yang dipilih di Pusat Privasi' });
+  privToggle({ id: 'anti-clipboard', cat: 'clip', name: 'Anti Intip Clipboard', short: 'Anti Clipboard', icon: 'clipboard', kw: 'clipboard salin tempel',
+    desc: 'Cegah halaman membaca isi salinan (clipboard) Anda' });
+  privToggle({ id: 'anti-fp', cat: 'fp', name: 'Anti Sidik Jari Browser', short: 'Anti Sidik Jari', icon: 'fingerprint', kw: 'fingerprint canvas webgl audio baterai sidik jari',
+    desc: 'Samarkan kanvas, WebGL, audio, baterai, dan info perangkat yang dipakai untuk mengenali Anda' });
+  privToggle({ id: 'anti-sensor', cat: 'sensor', name: 'Anti Sensor Gerak', short: 'Anti Sensor', icon: 'activity', kw: 'sensor gerak accelerometer gyroscope orientasi',
+    desc: 'Blokir akses sensor gerak, orientasi, dan cahaya' });
+  privToggle({ id: 'anti-tab', cat: 'tab', name: 'Sembunyikan Status Tab', short: 'Anti Deteksi Tab', icon: 'eyeoff', kw: 'tab visibility fokus pindah ujian',
+    desc: 'Halaman tidak bisa tahu Anda berpindah tab atau meninggalkan layar' });
+  privToggle({ id: 'anti-webrtc', cat: 'rtc', name: 'Anti Bocor IP (WebRTC)', short: 'Anti WebRTC', icon: 'net', kw: 'webrtc ip bocor vpn',
+    desc: 'Matikan WebRTC supaya IP asli tidak bocor. Video call di halaman tidak akan berjalan' });
+  privToggle({ id: 'anti-izin', cat: 'perm', name: 'Tolak Izin Sensitif', short: 'Tolak Izin', icon: 'ban', kw: 'izin permission notifikasi bluetooth usb getar',
+    desc: 'Tolak notifikasi, push, Bluetooth, USB, getar, dan pengecekan izin oleh halaman' });
+  privToggle({ id: 'blok-pelacak', cat: 'trk', name: 'Blokir Pelacak dan Iklan', short: 'Blokir Pelacak', icon: 'shield', kw: 'pelacak tracker iklan ads analytics blokir beacon pixel',
+    desc: 'Blokir skrip, piksel, dan beacon pelacak dari daftar domain pelacak' });
+
+  let refMeta = null;
+  reg({ id: 'tanpa-referrer', cat: 'privasi', name: 'Sembunyikan Asal Kunjungan (Referrer)', short: 'Tanpa Referrer', icon: 'link', type: 'toggle', priv: true, kw: 'referrer asal kunjungan privasi',
+    desc: 'Situs tujuan tidak diberi tahu dari halaman mana Anda datang',
+    apply(on) {
+      if (refMeta) { refMeta.remove(); refMeta = null; }
+      if (on) { refMeta = document.createElement('meta'); refMeta.name = 'referrer'; refMeta.content = 'no-referrer'; refMeta.id = '__edge_ref'; (document.head || document.documentElement).appendChild(refMeta); }
+      privPersist();
+    } });
+
+  let shieldOff = null;
+  reg({ id: 'layar-privasi', cat: 'privasi', name: 'Layar Privasi (Anti Intip)', short: 'Layar Privasi', icon: 'screen', type: 'toggle', priv: true, kw: 'layar privasi blur buram intip orang lain',
+    desc: 'Layar dikaburkan, hanya area di sekitar jari Anda yang terlihat jelas, supaya orang di samping tidak bisa mengintip',
+    apply(on) {
+      const el = $('#shield');
+      if (shieldOff) { shieldOff(); shieldOff = null; }
+      if (!on) { el.style.display = 'none'; privPersist(); return; }
+      el.style.display = 'block';
+      el.style.setProperty('--x', '-999px');
+      el.style.setProperty('--y', '-999px');
+      const move = (e) => { const t = (e.touches && e.touches[0]) || e; if (t && t.clientX != null) { el.style.setProperty('--x', t.clientX + 'px'); el.style.setProperty('--y', t.clientY + 'px'); } };
+      const offs = ['pointermove', 'pointerdown', 'touchstart', 'touchmove', 'mousemove'].map((ev) => hubOn(ev, move));
+      shieldOff = () => offs.forEach((f) => f());
+      privPersist();
+    } });
+  onCleanup(() => { if (shieldOff) shieldOff(); });
+
+  reg({ id: 'pantau-pengintai', cat: 'privasi', name: 'Pantau Siapa yang Mengintip', short: 'Pantau Pengintai', icon: 'radar', type: 'toggle', priv: true, kw: 'pantau monitor spy deteksi intip log',
+    desc: 'Catat setiap kali halaman mencoba memakai kamera, lokasi, clipboard, sidik jari, atau memasang pelacak ketukan, tanpa memblokir',
+    apply(on) { monitorOn = on; Object.keys(GUARDS).forEach(guardSync); privPersist(); } });
+
+  // Preset dan tingkat
+  const PRESET_SEIMBANG = ['anti-kamera', 'anti-lokasi', 'anti-clipboard', 'anti-fp', 'anti-sensor', 'anti-izin', 'blok-pelacak', 'tanpa-referrer'];
+  const PRESET_KETAT = PRESET_SEIMBANG.concat(['anti-ketuk', 'anti-tab', 'anti-webrtc', 'pantau-pengintai']);
+  function applyPreset(ids, level) {
+    if (level) { cfg.tapLevel = level; saveCfg(); guardReinstall('tap'); }
+    privIds().forEach((id) => setToggle(id, ids.includes(id), true));
+    showToast(ids.length ? 'Perlindungan diterapkan: ' + ids.length + ' saklar aktif' : 'Semua perlindungan dimatikan');
+  }
+  const TAP_LABELS = [[1, 'Gerakan saja'], [2, 'Gerakan, sentuhan, dan ketikan'], [3, 'Semua termasuk klik']];
 
 
   // ============================================================
@@ -3174,6 +3689,428 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
 
 
   // ============================================================
+  //  HALAMAN PRIVASI
+  // ============================================================
+  reg({
+    id: 'privasi', cat: 'privasi', name: 'Pusat Privasi', short: 'Pusat Privasi', icon: 'shield', type: 'page',
+    desc: 'Atur semua perlindungan sekaligus dan lihat apa saja yang dicoba diintip halaman',
+    kw: 'privasi pusat anti spy intip keamanan preset lokasi palsu catatan',
+    render(page) {
+      const sumBox = h('div', { class: 'card' });
+      const listBox = h('div', { class: 'list' });
+      const tapBox = h('div', { class: 'card' });
+      const logBox = h('div', { class: 'col' });
+      const FAKES = [['Jakarta', -6.2088, 106.8456], ['Surabaya', -7.2575, 112.7521], ['Tokyo', 35.6762, 139.6503], ['London', 51.5072, -0.1276], ['New York', 40.7128, -74.006]];
+
+      function drawSummary() {
+        const ids = privIds();
+        const on = ids.filter((id) => tog[id]).length;
+        const total = Object.values(priv.counts).reduce((a, b) => a + b, 0);
+        sumBox.replaceChildren(
+          h('div', { class: 'row between' }, h('h3', { text: on + ' dari ' + ids.length + ' perlindungan aktif' }), pill(total + ' kejadian', total ? 'warn' : '')),
+          h('div', { class: 'muted', text: 'Kejadian adalah jumlah percobaan halaman memakai fitur sensitif yang tertangkap sejak DevTools dibuka.' }),
+          h('div', { class: 'row' },
+            btn('Seimbang', () => applyPreset(PRESET_SEIMBANG, 0), 'sm pri'),
+            btn('Ketat', () => applyPreset(PRESET_KETAT, 2), 'sm ok'),
+            btn('Matikan semua', () => applyPreset([], 0), 'sm bad')),
+          h('div', { class: 'muted', text: 'Seimbang aman untuk kebanyakan situs. Ketat juga menyembunyikan ketukan, ketikan, status tab, dan WebRTC, jadi sebagian situs bisa tidak berfungsi normal.' }));
+      }
+      function drawList() {
+        listBox.replaceChildren(...TOOLS.filter((t) => t.priv).map((t) => h('button', { type: 'button', class: 'item', role: 'switch', 'aria-checked': String(!!tog[t.id]), onclick: () => setToggle(t.id, !tog[t.id]) },
+          ic(t.icon), h('div', { class: 'main' }, h('div', { class: 't1', text: t.name }), h('div', { class: 't2', style: { whiteSpace: 'normal' }, text: t.desc })), h('span', { class: 'sw' + (tog[t.id] ? ' on' : '') }))));
+      }
+      function drawTap() {
+        const lvl = chipRow(TAP_LABELS, cfg.tapLevel, (v) => { cfg.tapLevel = v; saveCfg(); guardReinstall('tap'); showToast('Tingkat anti ketukan diubah'); }, 'chips');
+        tapBox.replaceChildren(h('h3', { text: 'Tingkat Anti Pelacak Ketukan' }), lvl,
+          h('div', { class: 'muted', text: 'Gerakan saja: aman untuk hampir semua situs. Tambah sentuhan dan ketikan: tombol tetap bisa diketuk tetapi pintasan papan ketik dan sebagian game bisa rusak. Semua termasuk klik: halaman tidak bisa bereaksi sama sekali, cocok hanya untuk membaca halaman yang mencurigakan.' }));
+      }
+      function drawLog() {
+        logBox.replaceChildren();
+        const items = priv.log.slice(-40).reverse();
+        const counts = Object.entries(priv.counts).sort((a, b) => b[1] - a[1]);
+        if (counts.length) logBox.append(kvTable(counts.map(([k, v]) => [k, v + 'x'])));
+        if (!items.length) { logBox.append(empty('Belum ada percobaan yang tertangkap. Aktifkan "Pantau Siapa yang Mengintip" untuk mencatat tanpa memblokir.')); return; }
+        items.forEach((e) => logBox.append(h('div', { class: 'item wrap' }, pill(e.blocked ? 'diblokir' : 'terdeteksi', e.blocked ? 'ok' : 'warn'),
+          h('div', { class: 'main' }, h('div', { class: 't1', text: e.cat }), h('div', { class: 't2 mono', text: e.detail || '-' })), h('span', { class: 'muted', text: timeStr(e.t) }))));
+      }
+
+      const latIn = input({ type: 'number', step: 'any', placeholder: 'Lintang', value: fakeOn() ? cfg.fakeLoc.lat : '' });
+      const lngIn = input({ type: 'number', step: 'any', placeholder: 'Bujur', value: fakeOn() ? cfg.fakeLoc.lng : '' });
+      const locStatus = h('div', { class: 'muted', text: fakeOn() ? `Lokasi palsu aktif: ${cfg.fakeLoc.lat}, ${cfg.fakeLoc.lng}` : 'Lokasi palsu mati. Permintaan lokasi akan ditolak.' });
+      const setFake = (la, ln) => { cfg.fakeLoc = la == null ? null : { lat: la, lng: ln }; saveCfg(); latIn.value = la == null ? '' : la; lngIn.value = ln == null ? '' : ln; locStatus.textContent = la == null ? 'Lokasi palsu mati. Permintaan lokasi akan ditolak.' : `Lokasi palsu aktif: ${la}, ${ln}`; };
+      const locCard = h('div', { class: 'card' }, h('h3', { text: 'Lokasi palsu (untuk Anti Pelacak Lokasi)' }),
+        h('div', { class: 'chips' }, [h('button', { type: 'button', class: 'chip', text: 'Tolak saja', onclick: () => setFake(null, null) })].concat(FAKES.map(([n, la, ln]) => h('button', { type: 'button', class: 'chip', text: n, onclick: () => setFake(la, ln) })))),
+        h('div', { class: 'row nw' }, latIn, lngIn, btn('Pakai', () => { const la = parseFloat(latIn.value), ln = parseFloat(lngIn.value); if (isFinite(la) && isFinite(ln)) setFake(la, ln); else showToast('Isi lintang dan bujur dengan angka'); }, 'sm')), locStatus);
+
+      const autoRow = switchRow('Aktifkan otomatis saat script dijalankan', cfg.autoPriv, (v) => { cfg.autoPriv = v; if (v) cfg.autoOn = privIds().filter((id) => tog[id]); saveCfg(); }, 'Perlindungan yang sedang aktif diingat dan dipasang lagi tiap script ini dijalankan');
+
+      const sync = () => { drawSummary(); drawList(); };
+      toggleSubs.add(sync);
+      priv.subs.add(drawLog);
+      page.append(sumBox, sub('Semua perlindungan'), listBox, tapBox, locCard, autoRow,
+        note('Catatan jujur: Edge DevTools berjalan di dalam halaman yang sama. Perlindungan paling kuat bila script dijalankan sebelum halaman memuat skripnya (misalnya lewat userscript yang berjalan di awal) dengan opsi aktifkan otomatis di atas. Listener atau skrip yang sudah terpasang sebelum script ini dijalankan tidak bisa dicabut, tetapi anti ketukan tetap memutus event yang sampai ke mereka.', true),
+        h('div', { class: 'row' }, btnI('radar', 'Pindai pelacak', () => openTool('pelacak'), 'sm'), btnI('fingerprint', 'Samarkan identitas', () => openTool('identitas'), 'sm'), btnI('shield', 'Audit keamanan', () => openTool('audit'), 'sm')),
+        h('div', { class: 'row between' }, sub('Catatan pengintai'), btn('Hapus catatan', () => { priv.log.length = 0; priv.counts = {}; priv.last = {}; setBadge('privasi', ''); drawLog(); drawSummary(); }, 'sm bad')), logBox);
+      drawSummary(); drawList(); drawTap(); drawLog();
+      return () => { toggleSubs.delete(sync); priv.subs.delete(drawLog); };
+    }
+  });
+
+  // --- Pemindai pelacak ---
+  reg({
+    id: 'pelacak', cat: 'privasi', name: 'Pemindai Pelacak dan Iklan', short: 'Pemindai Pelacak', icon: 'radar', type: 'page',
+    desc: 'Cari pelacak, iklan, dan domain pihak ketiga yang dipakai halaman ini',
+    kw: 'pelacak tracker iklan ads pihak ketiga domain pindai analytics',
+    render(page) {
+      const out = h('div', { class: 'col' });
+      function scan() {
+        out.replaceChildren();
+        const hosts = new Map();
+        const addUrl = (u) => {
+          try {
+            const x = new URL(u, location.href);
+            if (x.protocol !== 'http:' && x.protocol !== 'https:') return;
+            const e = hosts.get(x.hostname) || { n: 0, tr: null };
+            e.n++;
+            if (!e.tr) e.tr = matchTracker(x.href);
+            hosts.set(x.hostname, e);
+          } catch (er) {}
+        };
+        document.querySelectorAll('script[src],img[src],iframe[src],link[href],source[src],video[src],audio[src]').forEach((el) => { if (!inHost(el)) addUrl(el.src || el.href); });
+        performance.getEntriesByType('resource').forEach((r) => addUrl(r.name));
+        const me = location.hostname;
+        const third = [...hosts.entries()].filter(([hn]) => hn !== me && !hn.endsWith('.' + me) && !me.endsWith('.' + hn));
+        const trackers = third.filter(([, e]) => e.tr).sort((a, b) => b[1].n - a[1].n);
+        const others = third.filter(([, e]) => !e.tr).sort((a, b) => b[1].n - a[1].n);
+        const keys = [];
+        [localStorage, sessionStorage].forEach((s) => { try { Object.keys(s).forEach((k) => { if (/^(_ga|_gid|_fbp|_fbc|ajs_|mp_|amplitude|hj|_hj|optimizely|__utm|_clck|_clsk|intercom|mixpanel)/i.test(k)) keys.push(k); }); } catch (e) {} });
+        const ck = document.cookie ? document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((k) => /^(_ga|_gid|_fbp|_fbc|__utm|_clck|_clsk|hjSession|_hj|ajs_|mp_)/i.test(k)) : [];
+        out.append(kvTable([['Domain pihak ketiga', third.length], ['Pelacak dikenal', trackers.length], ['Penyimpanan pelacak', keys.length + ck.length]]));
+        if (!tog['blok-pelacak']) out.append(note('Blokir Pelacak belum aktif. Aktifkan agar pelacak baru yang dimuat halaman diblokir.', true), btnI('shield', 'Aktifkan Blokir Pelacak', () => { setToggle('blok-pelacak', true); scan(); }, 'pri'));
+        out.append(sub('Pelacak dan iklan dikenal'));
+        if (!trackers.length) out.append(h('div', { class: 'muted', text: 'Tidak ada pelacak dikenal yang terdeteksi.' }));
+        trackers.forEach(([hn, e]) => out.append(h('div', { class: 'item wrap' }, pill(e.tr.cat, 'bad'), h('div', { class: 'main' }, h('div', { class: 't1 mono', text: hn }), h('div', { class: 't2', text: e.n + ' sumber daya' })))));
+        out.append(sub('Domain pihak ketiga lainnya'));
+        if (!others.length) out.append(h('div', { class: 'muted', text: 'Tidak ada.' }));
+        others.slice(0, 60).forEach(([hn, e]) => out.append(h('div', { class: 'item wrap' }, h('div', { class: 'main' }, h('div', { class: 't1 mono', text: hn }), h('div', { class: 't2', text: e.n + ' sumber daya' })),
+          btn('Blokir', () => { if (!trkCustom.includes(hn)) { trkCustom.push(hn); LS.set('trk_custom', trkCustom); } showToast(hn + ' ditambahkan ke daftar blokir'); scan(); }, 'sm bad'))));
+        if (keys.length || ck.length) { out.append(sub('Jejak pelacak di penyimpanan')); out.append(h('pre', { class: 'code', text: keys.map((k) => 'storage: ' + k).concat(ck.map((k) => 'cookie: ' + k)).join('\n') }), btnI('trash', 'Hapus jejak ini', () => { keys.forEach((k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }); ck.forEach((k) => { document.cookie = `${k}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`; }); showToast('Jejak dihapus'); scan(); }, 'sm bad')); }
+        const ta = area({ rows: 4, value: trkCustom.join('\n'), placeholder: 'contoh: pelacak.contoh.com' });
+        out.append(sub('Daftar blokir tambahan'), h('div', { class: 'card' }, field('Satu domain per baris', ta), btn('Simpan daftar', () => { trkCustom = ta.value.split('\n').map((s) => s.trim().toLowerCase()).filter(Boolean); LS.set('trk_custom', trkCustom); showToast('Daftar disimpan'); }, 'sm ok')));
+      }
+      page.append(btnI('refresh', 'Pindai ulang', scan, 'sm'), out);
+      scan();
+    }
+  });
+
+  // --- Samarkan identitas browser ---
+  const UA_PRESETS = [
+    ['Chrome Windows', { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', platform: 'Win32', vendor: 'Google Inc.' }],
+    ['Safari iPhone', { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', platform: 'iPhone', vendor: 'Apple Computer, Inc.' }],
+    ['Chrome Android', { ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', vendor: 'Google Inc.' }],
+    ['Firefox Linux', { ua: 'Mozilla/5.0 (X11; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0', platform: 'Linux x86_64', vendor: '' }]
+  ];
+  let idP = null, idName = '';
+  function applyIdentity(o, name) {
+    if (idP) { idP.restore(); idP = null; }
+    idName = '';
+    if (!o) return;
+    idP = patcher();
+    const N = Navigator.prototype;
+    const defs = { userAgent: o.ua, appVersion: o.ua.replace(/^Mozilla\//, ''), platform: o.platform, vendor: o.vendor, hardwareConcurrency: 4, deviceMemory: 8, language: 'en-US', userAgentData: undefined };
+    Object.entries(defs).forEach(([k, v]) => idP.accessor(N, k, () => function () { return v; }));
+    idP.accessor(N, 'languages', () => function () { return Object.freeze(['en-US', 'en']); });
+    idName = name || 'Kustom';
+    setBadge('identitas', 'ON');
+  }
+  onCleanup(() => { if (idP) idP.restore(); });
+  reg({
+    id: 'identitas', cat: 'privasi', name: 'Samarkan Identitas Browser', short: 'Identitas Browser', icon: 'fingerprint', type: 'page',
+    desc: 'Ubah user agent, platform, dan info perangkat yang terlihat oleh JavaScript halaman',
+    kw: 'user agent ua identitas browser perangkat samar palsu platform',
+    render(page) {
+      const status = h('div', { class: 'muted' });
+      const ua = area({ rows: 3, placeholder: 'User agent kustom' });
+      const pf = input({ placeholder: 'Platform, misalnya Win32' });
+      const upd = () => { status.textContent = idP ? 'Identitas dipalsukan: ' + idName : 'Identitas asli sedang dipakai'; };
+      page.append(note('Hanya mengubah apa yang dibaca oleh JavaScript di halaman. Header yang dikirim browser ke server tidak berubah. Halaman perlu dimuat ulang oleh Anda bila ingin memicu deteksi ulang.'),
+        h('div', { class: 'card' }, h('h3', { text: 'Pilih identitas' }), h('div', { class: 'chips' }, UA_PRESETS.map(([n, o]) => h('button', { type: 'button', class: 'chip', text: n, onclick: () => { applyIdentity(o, n); upd(); showToast('Identitas: ' + n); } }))),
+          h('div', { class: 'row' }, btn('Kembalikan identitas asli', () => { applyIdentity(null); setBadge('identitas', ''); upd(); showToast('Identitas dikembalikan'); }, 'sm bad')), status),
+        h('div', { class: 'card' }, h('h3', { text: 'Kustom' }), field('User agent', ua), field('Platform', pf),
+          btn('Terapkan', () => { if (!ua.value.trim()) { showToast('Isi user agent dulu'); return; } applyIdentity({ ua: ua.value.trim(), platform: pf.value.trim() || 'Win32', vendor: '' }, 'Kustom'); upd(); showToast('Identitas kustom diterapkan'); }, 'sm pri')),
+        sub('Saat ini terlihat oleh halaman'), kvTable([['userAgent', navigator.userAgent], ['platform', navigator.platform], ['hardwareConcurrency', navigator.hardwareConcurrency], ['language', navigator.language]]));
+      upd();
+    }
+  });
+
+  // --- Audit keamanan ---
+  reg({
+    id: 'audit', cat: 'privasi', name: 'Audit Keamanan Halaman', short: 'Audit Keamanan', icon: 'lock', type: 'page',
+    desc: 'Periksa HTTPS, konten campuran, form, skrip luar, cookie, dan data sensitif di penyimpanan',
+    kw: 'audit keamanan security https mixed content form cookie token skrip iframe',
+    render(page) {
+      const rows = [];
+      const add = (st, title, detail) => rows.push([st, title, detail]);
+      const https = location.protocol === 'https:';
+      add(https ? 'ok' : 'bad', 'Koneksi HTTPS', https ? 'Halaman memakai HTTPS.' : 'Halaman memakai ' + location.protocol + ' sehingga data bisa disadap.');
+      const res = performance.getEntriesByType('resource').map((r) => r.name);
+      const mixed = https ? res.filter((u) => u.startsWith('http://')) : [];
+      add(mixed.length ? 'bad' : 'ok', 'Konten campuran', mixed.length ? mixed.length + ' sumber daya dimuat lewat HTTP, contoh: ' + mixed[0] : 'Tidak ada sumber daya HTTP di halaman HTTPS.');
+      const pw = Array.from(document.querySelectorAll('input[type=password]')).filter((x) => !inHost(x));
+      add(pw.length && !https ? 'bad' : 'ok', 'Kolom password', pw.length ? pw.length + ' kolom password' + (https ? ' (di halaman HTTPS)' : ' di halaman yang tidak aman') : 'Tidak ada kolom password.');
+      const badForms = Array.from(document.forms).filter((f) => !inHost(f) && /^http:/i.test(f.action || '') && https);
+      add(badForms.length ? 'bad' : 'ok', 'Form', badForms.length ? badForms.length + ' form mengirim data lewat HTTP.' : document.forms.length + ' form, tidak ada yang mengirim lewat HTTP.');
+      const ext = Array.from(document.scripts).filter((s) => { try { return s.src && new URL(s.src).origin !== location.origin; } catch (e) { return false; } });
+      const noSri = ext.filter((s) => !s.integrity);
+      add(noSri.length ? 'warn' : 'ok', 'Skrip dari domain lain', ext.length + ' skrip luar, ' + noSri.length + ' tanpa pengecekan integritas (SRI).');
+      const fr = Array.from(document.querySelectorAll('iframe')).filter((f) => { try { return !inHost(f) && f.src && new URL(f.src).origin !== location.origin && !f.hasAttribute('sandbox'); } catch (e) { return false; } });
+      add(fr.length ? 'warn' : 'ok', 'Iframe dari domain lain', fr.length ? fr.length + ' iframe tanpa atribut sandbox.' : 'Tidak ada iframe luar tanpa sandbox.');
+      const tb = Array.from(document.querySelectorAll('a[target=_blank]')).filter((a) => !inHost(a) && !/noopener|noreferrer/.test(a.rel || ''));
+      add(tb.length ? 'warn' : 'ok', 'Tautan tab baru', tb.length ? tb.length + ' tautan target=_blank tanpa rel=noopener.' : 'Semua tautan tab baru aman.');
+      const cookies = document.cookie ? document.cookie.split(';').length : 0;
+      add(cookies ? 'warn' : 'ok', 'Cookie yang bisa dibaca skrip', cookies ? cookies + ' cookie tanpa HttpOnly, bisa dicuri skrip lain bila ada celah XSS.' : 'Tidak ada cookie yang terbaca skrip.');
+      const sens = [];
+      [localStorage, sessionStorage].forEach((s, i) => { try { Object.keys(s).forEach((k) => { if (k.startsWith(OWN_PREFIX)) return; const v = s.getItem(k) || ''; if (/(token|secret|passw|apikey|api_key|auth|session|jwt|bearer)/i.test(k) || /^eyJ[\w-]+\.[\w-]+\./.test(v)) sens.push((i ? 'session: ' : 'local: ') + k); }); } catch (e) {} });
+      add(sens.length ? 'warn' : 'ok', 'Data sensitif di penyimpanan', sens.length ? sens.length + ' key tampak sensitif: ' + sens.slice(0, 6).join(', ') : 'Tidak ada key yang tampak seperti token atau rahasia.');
+      const bad = rows.filter((r) => r[0] === 'bad').length, warn = rows.filter((r) => r[0] === 'warn').length;
+      page.append(h('div', { class: 'card' }, h('h3', { text: bad ? 'Ada masalah serius' : warn ? 'Ada hal yang perlu diperhatikan' : 'Tidak ada masalah yang terdeteksi' }), h('div', { class: 'muted', text: `${bad} masalah, ${warn} peringatan, ${rows.length - bad - warn} aman. Pemeriksaan ini hanya dari sisi halaman, header keamanan server tidak bisa dibaca di sini.` })),
+        h('div', { class: 'list' }, rows.map(([st, t, d]) => h('div', { class: 'item wrap' }, pill(st === 'ok' ? 'aman' : st === 'warn' ? 'perhatian' : 'bahaya', st), h('div', { class: 'main' }, h('div', { class: 't1', style: { whiteSpace: 'normal' }, text: t }), h('div', { class: 't2', text: d }))))));
+    }
+  });
+
+
+  // ============================================================
+  //  ALAT TAMBAHAN
+  // ============================================================
+
+  // --- Kecepatan waktu halaman ---
+  const spd = { s: 1, on: false, p: null, realNow: null, realDate: null, bReal: 0, bVirt: 0, dReal: 0, dVirt: 0 };
+  function setSpeed(s) {
+    s = Math.max(0.05, Math.min(20, +s || 1));
+    if (s === 1) { if (spd.p) { spd.p.restore(); spd.p = null; } spd.on = false; spd.s = 1; setBadge('kecepatan', ''); return; }
+    if (!spd.on) {
+      spd.realNow = performance.now.bind(performance);
+      spd.realDate = Date.now.bind(Date);
+      spd.bReal = spd.bVirt = spd.realNow();
+      spd.dReal = spd.dVirt = spd.realDate();
+      spd.s = 1;
+      const vnow = () => spd.bVirt + (spd.realNow() - spd.bReal) * spd.s;
+      const vdate = () => spd.dVirt + (spd.realDate() - spd.dReal) * spd.s;
+      const p = patcher();
+      spd.p = p;
+      p.method(Performance.prototype, 'now', () => function () { return vnow(); });
+      p.method(Date, 'now', () => function () { return vdate(); });
+      const rST = window.setTimeout, rSI = window.setInterval, rRAF = window.requestAnimationFrame;
+      p.value(window, 'setTimeout', markNative(function (fn, ms) { const a = Array.from(arguments); a[1] = (+ms || 0) / spd.s; return rST.apply(window, a); }, rST));
+      p.value(window, 'setInterval', markNative(function (fn, ms) { const a = Array.from(arguments); a[1] = (+ms || 0) / spd.s; return rSI.apply(window, a); }, rSI));
+      p.value(window, 'requestAnimationFrame', markNative(function (cb) { return rRAF.call(window, () => cb(vnow())); }, rRAF));
+      spd.on = true;
+    } else {
+      const rn = spd.realNow(), dn = spd.realDate();
+      spd.bVirt += (rn - spd.bReal) * spd.s; spd.bReal = rn;
+      spd.dVirt += (dn - spd.dReal) * spd.s; spd.dReal = dn;
+    }
+    spd.s = s;
+    setBadge('kecepatan', s + 'x');
+  }
+  onCleanup(() => { if (spd.p) { spd.p.restore(); spd.p = null; } });
+  reg({
+    id: 'kecepatan', cat: 'alat', name: 'Kecepatan Waktu Halaman', short: 'Kecepatan Waktu', icon: 'speed', type: 'page',
+    desc: 'Percepat atau perlambat waktu di halaman (timer, animasi, dan game berbasis waktu)',
+    kw: 'kecepatan waktu speed timer game cepat lambat slow motion',
+    render(page) {
+      const st = h('div', { class: 'muted' });
+      const num = input({ type: 'number', step: 'any', min: 0.05, max: 20, placeholder: 'contoh: 2.5', value: spd.s !== 1 ? spd.s : '' });
+      const upd = () => { st.textContent = spd.on ? `Kecepatan sekarang ${spd.s}x` : 'Kecepatan normal (1x)'; };
+      const go = (v) => { setSpeed(v); upd(); showToast(v === 1 ? 'Waktu kembali normal' : 'Waktu berjalan ' + v + 'x'); };
+      page.append(note('Mengubah setTimeout, setInterval, requestAnimationFrame, performance.now, dan Date.now. Hanya timer yang dibuat setelah fitur ini aktif yang terpengaruh, jadi mulai ulang game atau animasinya bila perlu. Server tidak ikut berubah.'),
+        h('div', { class: 'card' }, h('h3', { text: 'Pilih kecepatan' }),
+          h('div', { class: 'chips' }, [0.25, 0.5, 1, 2, 3, 5, 10].map((v) => h('button', { type: 'button', class: 'chip', text: v + 'x', onclick: () => go(v) }))),
+          h('div', { class: 'row nw' }, num, btn('Terapkan', () => { const v = parseFloat(num.value); if (isFinite(v) && v > 0) go(v); else showToast('Isi angka lebih dari 0'); }, 'sm pri')), st));
+      upd();
+    }
+  });
+
+  // --- Pantau dan kunci nilai variabel ---
+  const watches = [];
+  let lockTimer = null;
+  const evalExpr = (ex) => (0, eval)('(' + ex + '\n)');
+  const assignExpr = (ex, valSrc) => (0, eval)(`${ex} = (${valSrc}\n)`);
+  function syncLock() {
+    const any = watches.some((w) => w.locked);
+    if (any && !lockTimer) lockTimer = setInterval(() => watches.forEach((w) => { if (w.locked) { try { assignExpr(w.expr, w.lockSrc); } catch (e) {} } }), 100);
+    else if (!any && lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+    setBadge('pantau-var', watches.filter((w) => w.locked).length ? watches.filter((w) => w.locked).length + ' kunci' : '');
+  }
+  onCleanup(() => { if (lockTimer) clearInterval(lockTimer); });
+  reg({
+    id: 'pantau-var', cat: 'kode', name: 'Pantau dan Kunci Nilai', short: 'Pantau Nilai', icon: 'watch', type: 'page',
+    desc: 'Pantau nilai variabel atau ekspresi secara langsung, ubah, atau kunci agar tidak berubah',
+    kw: 'watch pantau variabel nilai kunci lock skor hp nyawa ekspresi',
+    render(page) {
+      const ex = input({ placeholder: 'contoh: score atau gameState.hp' });
+      const list = h('div', { class: 'list' });
+      let timer = null;
+      const live = new Map();
+      function readAll() { watches.forEach((w) => { const el = live.get(w); if (!el) return; try { el.textContent = formatVal(evalExpr(w.expr)).replace(/\s+/g, ' ').slice(0, 120); el.className = 't2 mono ok'; } catch (e) { el.textContent = 'Tidak bisa dibaca: ' + e.message; el.className = 't2 mono bad'; } }); }
+      function draw() {
+        live.clear();
+        list.replaceChildren();
+        if (!watches.length) list.append(empty('Belum ada yang dipantau. Tambahkan nama variabel di atas.'));
+        watches.forEach((w, i) => {
+          const val = h('div', { class: 't2 mono', style: { whiteSpace: 'normal', wordBreak: 'break-all' } });
+          live.set(w, val);
+          const nv = input({ placeholder: 'nilai baru, misalnya 999' });
+          list.append(h('div', { class: 'card' },
+            h('div', { class: 'row between' }, h('b', { class: 'mono', text: w.expr }), w.locked ? pill('terkunci ke ' + w.lockSrc.slice(0, 20), 'warn') : null), val,
+            h('div', { class: 'row nw' }, nv, btn('Ubah', () => { try { assignExpr(w.expr, nv.value); readAll(); showToast('Nilai diubah'); } catch (e) { showToast('Gagal: ' + e.message); } }, 'sm ok')),
+            h('div', { class: 'row' },
+              btn(w.locked ? 'Buka kunci' : 'Kunci nilai sekarang', () => {
+                if (w.locked) { w.locked = false; } else {
+                  try { const v = evalExpr(w.expr); if (!['number', 'string', 'boolean'].includes(typeof v)) { showToast('Hanya angka, teks, atau benar/salah yang bisa dikunci'); return; } w.lockSrc = JSON.stringify(v); w.locked = true; } catch (e) { showToast('Gagal: ' + e.message); return; }
+                }
+                syncLock(); draw(); readAll();
+              }, 'sm'),
+              btn('Hapus', () => { watches.splice(i, 1); syncLock(); draw(); }, 'sm bad'))));
+        });
+        readAll();
+      }
+      const add = () => { const v = ex.value.trim(); if (!v) return; watches.push({ expr: v, locked: false, lockSrc: '' }); ex.value = ''; draw(); };
+      ex.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+      page.append(note('Nilai diperbarui setiap setengah detik. Kunci menulis ulang nilai tiap 0,1 detik, berguna untuk menguji game atau halaman buatan sendiri.'),
+        h('div', { class: 'row nw' }, ex, btnI('plus', 'Tambah', add, 'pri')), list);
+      draw();
+      timer = setInterval(readAll, 500);
+      return () => clearInterval(timer);
+    }
+  });
+
+  // --- Auto klik ---
+  const ac = { timer: null, n: 0, el: null, ms: 250 };
+  function acStop() { if (ac.timer) { clearInterval(ac.timer); ac.timer = null; } setBadge('autoklik', ''); }
+  function acTick() {
+    const el = ac.el;
+    if (!el || !el.isConnected) { acStop(); showToast('Auto klik berhenti: elemen tidak ada lagi'); return; }
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach((t) => {
+      const C = t.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
+      el.dispatchEvent(new C(t, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0 }));
+    });
+    ac.n++;
+    setBadge('autoklik', ac.n > 999 ? '999+' : ac.n);
+  }
+  onCleanup(acStop);
+  reg({
+    id: 'autoklik', cat: 'alat', name: 'Auto Klik Elemen', short: 'Auto Klik', icon: 'mouse', type: 'page',
+    desc: 'Klik otomatis sebuah elemen berulang kali dengan jeda yang Anda tentukan',
+    kw: 'auto klik click otomatis ulang tombol idle game',
+    render(page) {
+      const info = h('div', { class: 'card' });
+      const stat = h('div', { class: 'muted' });
+      let ms = ac.ms;
+      const draw = () => {
+        info.replaceChildren(h('h3', { text: 'Elemen target' }), h('div', { class: 'mono', style: { wordBreak: 'break-all' }, text: ac.el && ac.el.isConnected ? elLabel(ac.el) : 'Belum dipilih' }),
+          h('div', { class: 'row' }, btnI('target', 'Pilih dari halaman', () => startPick('autoklik'), 'sm'),
+            btn('Pakai elemen terpilih', () => { if (selectedEl && selectedEl.isConnected) { ac.el = selectedEl; draw(); } else showToast('Belum ada elemen terpilih di alat Pilih dan Ubah Elemen'); }, 'sm')));
+        stat.textContent = ac.timer ? `Berjalan, ${ac.n} klik` : `Berhenti, ${ac.n} klik tercatat`;
+      };
+      const tick = setInterval(() => { stat.textContent = ac.timer ? `Berjalan, ${ac.n} klik` : `Berhenti, ${ac.n} klik tercatat`; }, 300);
+      page.append(info,
+        h('div', { class: 'card' }, h('h3', { text: 'Jeda antar klik' }), chipRow([[50, '50 ms'], [100, '100 ms'], [250, '250 ms'], [500, '500 ms'], [1000, '1 detik']], ms, (v) => { ms = ac.ms = v; if (ac.timer) { acStop(); ac.timer = setInterval(acTick, ms); } }, 'chips')),
+        h('div', { class: 'row' },
+          btnI('play', 'Mulai', () => { if (!ac.el || !ac.el.isConnected) { showToast('Pilih elemen target dulu'); return; } acStop(); ac.n = 0; ac.timer = setInterval(acTick, ms); showToast('Auto klik dimulai'); }, 'pri'),
+          btnI('pause', 'Berhenti', () => { acStop(); showToast('Auto klik berhenti'); }, 'bad')), stat);
+      draw();
+      return () => clearInterval(tick);
+    }
+  });
+
+  // --- Saklar tambahan ---
+  reg({
+    id: 'mode-baca', cat: 'tampilan', name: 'Mode Baca', short: 'Mode Baca', icon: 'book', type: 'toggle',
+    desc: 'Sembunyikan menu, sidebar, dan pengganggu lalu tampilkan teks dengan huruf besar yang nyaman dibaca',
+    kw: 'baca reader artikel bersih fokus teks',
+    apply(on) {
+      if (on) addPageStyle('mode-baca', 'body{max-width:46em!important;margin:0 auto!important;padding:1em!important;font:1.12em/1.75 Georgia,"Times New Roman",serif!important;background:#fbf8f1!important;color:#222!important}header,footer,nav,aside,[role=banner],[role=navigation],[role=complementary],.sidebar,[class*=cookie],[id*=cookie],[class*=popup],[class*=banner],[class*=newsletter]{display:none!important}img,video,iframe{max-width:100%!important;height:auto!important}a{color:#0a58ca!important}');
+      else removePageStyle('mode-baca');
+    }
+  });
+  reg({
+    id: 'blok-iklan', cat: 'tampilan', name: 'Sembunyikan Iklan', short: 'Sembunyi Iklan', icon: 'ban', type: 'toggle',
+    desc: 'Sembunyikan kotak iklan umum di halaman (hanya tampilan, tidak memblokir pemuatan)',
+    kw: 'iklan ads adsense banner sembunyikan',
+    apply(on) {
+      if (on) addPageStyle('blok-iklan', 'ins.adsbygoogle,.adsbygoogle,[id^="google_ads"],[id*="div-gpt-ad"],[class*="advert"],[id*="advert"],[class*="sponsor"],[class*="ad-slot"],[class*="ad-container"],[class*="ad-banner"],[class^="ad-"],iframe[src*="doubleclick"],iframe[src*="googlesyndication"],iframe[src*="adservice"],[aria-label="Advertisement"],[data-ad]{display:none!important}');
+      else removePageStyle('blok-iklan');
+    }
+  });
+  let zoomMeta = null, zoomOld = null;
+  reg({
+    id: 'zoom-paksa', cat: 'tampilan', name: 'Paksa Bisa Dicubit (Zoom)', short: 'Paksa Zoom', icon: 'zoom', type: 'toggle',
+    desc: 'Aktifkan zoom dengan cubit jari di situs yang melarang zoom',
+    kw: 'zoom cubit pinch viewport perbesar',
+    apply(on) {
+      if (on) {
+        zoomMeta = document.querySelector('meta[name=viewport]');
+        if (zoomMeta) zoomOld = zoomMeta.getAttribute('content');
+        else { zoomMeta = document.createElement('meta'); zoomMeta.name = 'viewport'; zoomMeta.id = '__edge_vp'; (document.head || document.documentElement).appendChild(zoomMeta); zoomOld = null; }
+        zoomMeta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=10, user-scalable=yes');
+        addPageStyle('zoom-paksa', 'html,body{touch-action:manipulation pinch-zoom!important}');
+      } else if (zoomMeta) {
+        if (zoomOld === null) zoomMeta.remove(); else zoomMeta.setAttribute('content', zoomOld);
+        zoomMeta = null;
+        removePageStyle('zoom-paksa');
+      }
+    }
+  });
+  onCleanup(() => { if (zoomMeta) { if (zoomOld === null) zoomMeta.remove(); else zoomMeta.setAttribute('content', zoomOld); } });
+
+  reg({
+    id: 'q-pipet', cat: 'alat', name: 'Pipet Warna', short: 'Pipet Warna', icon: 'dropper', type: 'action',
+    desc: 'Ambil kode warna dari titik mana pun di layar lalu salin otomatis (butuh browser yang mendukung)',
+    kw: 'pipet warna eyedropper color picker hex',
+    run() {
+      if (!window.EyeDropper) { showToast('Browser ini belum mendukung pipet warna', 3200); return; }
+      setOpen(false);
+      new EyeDropper().open().then((r) => { setOpen(true); copyText(r.sRGBHex); }).catch(() => setOpen(true));
+    }
+  });
+
+  // --- Halaman Fitur Lainnya ---
+  reg({
+    id: 'lainnya', cat: 'atur', name: 'Fitur Lainnya', short: 'Fitur Lainnya', icon: 'grid', type: 'page', wide: true,
+    desc: 'Semua fitur lain, dikelompokkan per kategori', sub: 'Menu tambahan',
+    kw: 'lainnya semua fitur daftar lengkap',
+    render(page) {
+      let cat = 'all';
+      const q = input({ type: 'search', placeholder: 'Cari di fitur lainnya...' });
+      const box = h('div', {});
+      const pool = TOOLS.filter((t) => !MAIN_IDS.has(t.id));
+      const draw = () => {
+        dropTiles(box);
+        box.replaceChildren();
+        const f = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        let any = false;
+        CATS.forEach((c) => {
+          if (cat !== 'all' && cat !== c.id) return;
+          const ts = pool.filter((t) => t.cat === c.id && (!f.length || f.every((w) => (t.name + ' ' + t.desc + ' ' + (t.kw || '')).toLowerCase().includes(w))));
+          if (!ts.length) return;
+          any = true;
+          box.append(gridSection(c.name, c.icon, c.desc, ts));
+        });
+        if (!any) box.append(empty('Tidak ada fitur yang cocok.'));
+        refreshHome();
+      };
+      q.oninput = debounce(draw, 120);
+      page.append(h('div', { class: 'muted', text: pool.length + ' fitur tambahan. Ketuk untuk membuka, tahan lama untuk membaca penjelasan.' }), q,
+        chipRow([['all', 'Semua'], ...CATS.filter((c) => pool.some((t) => t.cat === c.id)).map((c) => [c.id, c.short])], 'all', (v) => { cat = v; draw(); }, 'chips'), box);
+      draw();
+      return () => dropTiles(box);
+    }
+  });
+
+
+  // ============================================================
   //  PENGATURAN
   // ============================================================
   const ACCENTS = [['#5eead4', 'Tosca'], ['#60a5fa', 'Biru'], ['#a78bfa', 'Ungu'], ['#f472b6', 'Merah muda'], ['#fbbf24', 'Kuning'], ['#4ade80', 'Hijau']];
@@ -3183,6 +4120,7 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
     kw: 'pengaturan setting ukuran font warna aksen animasi transparansi tombol',
     render(page) {
       const scaleRow = chipRow([[90, 'Kecil'], [100, 'Normal'], [115, 'Besar'], [130, 'Sangat besar']], cfg.scale, (v) => { cfg.scale = v; saveCfg(); applyCfg(); }, 'chips');
+      const colsRow = chipRow([[2, '2 kolom'], [3, '3 kolom'], [4, '4 kolom']], cfg.cols, (v) => { cfg.cols = v; saveCfg(); applyCfg(); }, 'chips');
       const sw = h('div', { class: 'row' }, ACCENTS.map(([c, n]) => h('button', {
         type: 'button', 'aria-label': n, title: n, class: 'ibtn', style: { background: c, borderColor: cfg.accent === c ? '#fff' : 'transparent', borderWidth: '3px' },
         onclick: () => { cfg.accent = c; saveCfg(); applyCfg(); Array.from(sw.children).forEach((b, i) => { b.style.borderColor = ACCENTS[i][0] === c ? '#fff' : 'transparent'; }); }
@@ -3194,14 +4132,15 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
       page.append(
         note('Tema DevTools selalu gelap. Semua pengaturan disimpan di perangkat ini.'),
         h('div', { class: 'card' }, h('h3', { text: 'Ukuran tampilan' }), scaleRow),
+        h('div', { class: 'card' }, h('h3', { text: 'Jumlah kolom menu' }), colsRow, h('div', { class: 'muted', text: 'Dengan 2 kolom, penjelasan singkat tiap ikon ikut ditampilkan.' })),
         h('div', { class: 'card' }, h('h3', { text: 'Warna aksen' }), sw),
         h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', { text: 'Transparansi panel' }), opv), op, h('div', { class: 'muted', text: 'Nilai lebih kecil membuat halaman di belakang panel sedikit terlihat.' })),
         switchRow('Animasi', cfg.anim, (v) => { cfg.anim = v; saveCfg(); applyCfg(); }, 'Matikan agar perpindahan menu langsung tanpa efek gerak'),
         h('div', { class: 'card' }, h('h3', { text: 'Tombol peluncur' }), h('div', { class: 'muted', text: 'Saat DevTools disembunyikan, tombol bulat muncul di tepi layar. Geser tombol itu untuk memindahkannya.' }),
           h('div', { class: 'row' }, btn('Pindah ke kiri', () => { cfg.lx = 0; saveCfg(); placeLauncher(); }, 'sm'), btn('Pindah ke kanan', () => { cfg.lx = 1; saveCfg(); placeLauncher(); }, 'sm'), btn('Tengah layar', () => { cfg.ly = 0.5; saveCfg(); placeLauncher(); }, 'sm'))),
-        btn('Kembalikan pengaturan awal', () => confirmBox({ title: 'Kembalikan pengaturan awal?', text: 'Ukuran, warna, transparansi, animasi, dan posisi tombol akan dikembalikan.', yes: 'Kembalikan', onYes: () => { Object.assign(cfg, { scale: 100, accent: '#5eead4', anim: true, opacity: 97, lx: 0.94, ly: 0.5 }); saveCfg(); applyCfg(); goHome(); showToast('Pengaturan dikembalikan'); } })),
+        btn('Kembalikan pengaturan awal', () => confirmBox({ title: 'Kembalikan pengaturan awal?', text: 'Ukuran, warna, transparansi, animasi, dan posisi tombol akan dikembalikan.', yes: 'Kembalikan', onYes: () => { Object.assign(cfg, { scale: 100, accent: '#5eead4', anim: true, opacity: 97, lx: 0.94, ly: 0.5, cols: 3 }); saveCfg(); applyCfg(); goHome(); showToast('Pengaturan dikembalikan'); } })),
         sub('Tentang'),
-        kvTable([['Nama', 'Edge DevTools v4'], ['Jumlah alat', TOOLS.length + ' alat dalam ' + CATS.length + ' kategori'], ['Cara menutup', 'Tombol turun di pojok atas untuk menyembunyikan, tombol power untuk menutup permanen']]));
+        kvTable([['Nama', 'Edge DevTools v5'], ['Jumlah alat', TOOLS.length + ' alat dalam ' + CATS.length + ' kategori'], ['Cara menutup', 'Tombol turun di pojok atas untuk menyembunyikan, tombol power untuk menutup permanen']]));
     }
   });
   reg({
@@ -3215,11 +4154,23 @@ pre.code{margin:0;padding:.75em;background:#0a0e13;border:1px solid var(--line);
   // ============================================================
   //  MULAI
   // ============================================================
-  window.__edgeDT = { buka: () => setOpen(true), sembunyikan: () => setOpen(false), tutup: () => window.__edgeDT_cleanup() };
+  const SHORT = { cari: 'Cari Elemen', htmlhal: 'HTML Halaman', 'pantau-dom': 'Pantau DOM', window: 'Variabel Global', snippet: 'Snippet', impor: 'Impor Skrip', req: 'Kirim Request', offline: 'Mode Offline',
+    src: 'Daftar Sumber', links: 'Daftar Tautan', idb: 'IndexedDB', cache: 'Cache dan SW', 'hapus-data': 'Hapus Data Situs', outline: 'Garis Layout', freeze: 'Bekukan Animasi', 'hide-media': 'Sembunyi Gambar',
+    'hl-links': 'Sorot Tautan', scroll: 'Paksa Gulir', dark: 'Mode Gelap', 'no-css': 'Matikan CSS', 'reveal-pass': 'Lihat Password', fps: 'Meter FPS', taps: 'Titik Sentuh', 'no-popup': 'Blokir Popup',
+    device: 'Info Perangkat', perf: 'Performa', forms: 'Form dan Input', meta: 'Meta dan SEO', warna: 'Palet Warna', font: 'Font Halaman', izin: 'Status Izin', konversi: 'Konverter',
+    'q-reload': 'Muat Ulang', 'q-top': 'Ke Atas', 'q-bottom': 'Ke Bawah', 'q-text': 'Salin Teks', 'q-url': 'Salin Alamat', 'q-pause': 'Jeda Media', 'q-full': 'Layar Penuh', 'q-print': 'Cetak atau PDF', tutup: 'Tutup Permanen',
+    elemen: 'Elemen', listener: 'Listener', konsol: 'Konsol', vars: 'Variabel', net: 'Request', web: 'Web Viewer', media: 'Media', storage: 'Storage', 'edit-teks': 'Edit Teks', unlock: 'Buka Kunci', 'hide-fixed': 'Sembunyi Melayang', pengaturan: 'Pengaturan' };
+  Object.entries(SHORT).forEach(([id, s]) => { const tl = toolById(id); if (tl && !tl.short) tl.short = s; });
+  window.__edgeDT = { alat: (id) => { setOpen(true); openTool(id); }, buka: () => setOpen(true), sembunyikan: () => setOpen(false), tutup: () => window.__edgeDT_cleanup() };
   onCleanup(() => { delete window.__edgeDT; });
   applyCfg();
   showBrand();
   renderHomeList();
   updateNetBadge();
-  setOpen(true);
+  setOpen(!cfg.autoPriv);
+  // Terapkan perlindungan privasi yang diminta aktif otomatis
+  if (cfg.autoPriv && Array.isArray(cfg.autoOn)) cfg.autoOn.forEach((id) => { try { setToggle(id, true, true); } catch (e) {} });
+  };
+  if (document.documentElement) __main();
+  else { const __mo = new MutationObserver(() => { if (document.documentElement) { __mo.disconnect(); __main(); } }); __mo.observe(document, { childList: true }); }
 })();
